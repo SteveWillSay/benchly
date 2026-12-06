@@ -24,7 +24,7 @@ try { $o.bitlocker = Get-BitLockerVolume -ErrorAction Stop | Select-Object Mount
 $o.uac = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' -ErrorAction SilentlyContinue).EnableLUA
 $o.qfe = Get-CimInstance Win32_QuickFixEngineering | Sort-Object { $_.InstalledOn } -Descending | Select-Object -First 1 HotFixID,InstalledOn
 try { $au = (New-Object -ComObject Microsoft.Update.AutoUpdate).Results
-      $o.wu_last = if ($au.LastInstallationSuccessDate) { $au.LastInstallationSuccessDate.ToString('yyyy-MM-dd') } else { $null } } catch { $o.wu_last = $null }
+      $o.wu_last = if ($au.LastInstallationSuccessDate) { $au.LastInstallationSuccessDate.ToString('yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture) } else { $null } } catch { $o.wu_last = $null }
 $o.reboot_cbs  = Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending'
 $o.reboot_wu   = Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\WindowsUpdate\Auto Update\RebootRequired'
 $o.reboot_file = $null -ne (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager' -Name PendingFileRenameOperations -ErrorAction SilentlyContinue)

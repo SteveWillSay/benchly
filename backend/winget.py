@@ -188,19 +188,29 @@ def _text(cells, start, end=None):
 def _parse_table(lines):
     """Parse winget's upgrade table. Returns (rows, found_table, unreadable_rows).
 
-    The header is the line directly above the first dashed rule, and each column
-    starts where a header word starts. Matching by shape rather than by the words
-    keeps this working on a non-English Windows, where winget translates them."""
+    The header is the line directly above the first dashed rule, and a column starts
+    where a header word starts AND the first row starts a value. Matching by shape
+    rather than by the words keeps this working on a non-English Windows, where winget
+    translates the titles — including titles of two words, whose second word sits in
+    the middle of a value and so is not taken for a column.
+
+    Only the first table is read. When ordinary updates exist, the tables winget prints
+    after them (packages that need explicit targeting, pinned packages) are not offered.
+    If such a table is the ONLY one printed, its rows are listed: Update on a row
+    targets the package by id, which is explicit targeting and works; Update all leaves
+    it, by winget's design."""
     rule = next((i for i, line in enumerate(lines)
                  if i > 0 and len(line.strip()) >= 10 and set(line.strip()) == {"-"}
                  and lines[i - 1].strip()), None)
     if rule is None:
         return [], False, 0
     head = _cells(lines[rule - 1])
-    starts = [i for i, c in enumerate(head) if not c.isspace() and (i == 0 or head[i - 1].isspace())]
-    if len(starts) > 5:                 # spinner debris before the header — the columns are the last five
-        starts = starts[-5:]
-    if len(starts) < 4:                 # Name, Id, Version, Available (+ Source)
+    first = _cells(lines[rule + 1]) if rule + 1 < len(lines) else []
+    starts = [i for i, c in enumerate(head)
+              if not c.isspace() and (i == 0 or head[i - 1].isspace())      # a header word…
+              and (i == 0 or (len(first) > i and first[i - 1].isspace()     # …where the first
+                              and not first[i].isspace()))]                 # row starts a value
+    if not 4 <= len(starts) <= 5:       # Name, Id, Version, Available (+ Source)
         return [], True, 1
     c_id, c_ver, c_avail = starts[1], starts[2], starts[3]
     c_src = starts[4] if len(starts) > 4 else None
@@ -210,7 +220,7 @@ def _parse_table(lines):
         if not line.strip():
             continue
         if set(line.strip()) == {"-"}:
-            break                       # a second table (pinned packages) — not offered here
+            break                       # a later table — see the docstring
         cells = _cells(line)
         # a real row has a value starting exactly at each column, after a space
         aligned = all(len(cells) > c and not cells[c].isspace() and cells[c - 1].isspace()

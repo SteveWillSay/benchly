@@ -1501,6 +1501,12 @@ const ucUnknownApps = () => (uc.apps || []).filter(a => a.status === "unknown");
 const ucAppSources = () => [uc.sources.winget, uc.sources.catalog].filter(Boolean);
 const ucAppsAnswered = () => ucAppSources().some(s => s.state === "done");
 const ucBlocked = () => uc.running || uc.busy || uc.saving;
+/* The official-source check answered, but none of the apps it covers are installed here and
+   winget gave no answer either — so not one app was actually compared. That is not "up to date". */
+const ucNothingCompared = () => {
+  const wg = uc.sources.winget, cat = uc.sources.catalog;
+  return !(wg && wg.state === "done") && !!cat && cat.state === "done" && !cat.total;
+};
 
 function loadUpdates() {
   if (!uc.ready) {
@@ -1553,6 +1559,11 @@ function ucAppsTile() {
   }
   if (uc.apps === null) return ucTile("apps", "Apps", "idle", "—", "Not checked yet");
   if (!ucAppsAnswered()) return ucTile("apps", "Apps", "warn", "Couldn't check", (wg || cat || {}).error || "No source answered");
+  if (ucNothingCompared()) {
+    return ucTile("apps", "Apps", "idle", "Not compared", wg && wg.state === "error"
+      ? "winget couldn't be checked, and none of the apps the official sources cover are installed"
+      : "None of the apps the official sources cover are installed here");
+  }
   const via = [wg && wg.state === "done" ? "winget" : "", cat && cat.state === "done" ? "official sources" : ""].filter(Boolean).join(" + ");
   // what this result does NOT cover — a tile that says "up to date" must mean it
   const gaps = [];
@@ -1605,6 +1616,7 @@ function ucVerdict() {
   const total = ucTotal();
   const failed = UC_SOURCES.filter(s => uc.sources[s.id] && uc.sources[s.id].state === "error");
   const unknown = ucAppsAnswered() ? ucUnknownApps().length : 0;
+  const noApps = uc.apps !== null && ucNothingCompared();
   if (total) {
     const winN = w && w.state === "done" ? w.count : 0;
     const appN = ucPendingApps().length;
@@ -1618,7 +1630,7 @@ function ucVerdict() {
       : appN ? `<b>${esc(ucPlural(appN, "app update"))} available</b>.`
       : `<b>A newer Benchly is available</b>${b.latest ? ` — ${esc(b.latest)}` : ""}.`;
     out.push(flag("warn", ico("download"), lead));
-  } else if (!failed.length && !unknown) {
+  } else if (!failed.length && !unknown && !noApps) {
     out.push(flag("good", ico("check"), "Everything that was checked is up to date."));
   } else if (unknown) {
     out.push(flag("info", ico("q"), `Nothing newer was found, but <b>${esc(ucPlural(unknown, "app"))} couldn't be compared</b> with ${unknown === 1 ? "its" : "their"} latest version — ${unknown === 1 ? "it's" : "they're"} marked in the Apps tab.`));
@@ -1628,6 +1640,9 @@ function ucVerdict() {
     const where = appSide === failed.length ? "the Apps tab says why"
       : appSide ? "the tiles and the Apps tab say why" : `${failed.length === 1 ? "its tile says" : "their tiles say"} why`;
     out.push(flag("warn", ico("bang"), `<b>${esc(failed.map(s => s.label).join(", "))}</b> couldn't be checked — ${where}.`));
+  }
+  if (noApps) {
+    out.push(flag("info", ico("q"), `<b>No apps were compared</b> — none of the common apps the official sources cover are installed here${ucOn("winget") ? "" : ", and the winget source is off"}.`));
   }
   // a source switched on (or re-merged) since the last check has no results yet — say so rather than imply it's clean
   const unchecked = UC_SOURCES.filter(s => ucOn(s.id) && !uc.sources[s.id]).map(s => s.label);
@@ -1743,7 +1758,7 @@ function ucAppsBody() {
   const current = uc.apps.filter(a => a.status === "current");
   const viaWinget = ucPendingApps().filter(ucViaWinget).length;
   const head = `<div class="row wrap" style="margin-bottom:10px">
-      ${viaWinget ? `<button class="btn primary" data-uc-act="updateall" ${uc.busy || running ? "disabled" : ""} data-tip="Runs winget upgrade --all: every app winget can update, silently, with live output below.">Update all via winget (${viaWinget})</button>` : ""}
+      ${viaWinget ? `<button class="btn primary" data-uc-act="updateall" ${uc.busy || uc.running ? "disabled" : ""} data-tip="Runs winget upgrade --all: every app winget can update, silently, with live output below.">Update all via winget (${viaWinget})</button>` : ""}
       <button class="btn" data-uc-act="store" data-tip="Store apps update through the Microsoft Store. This opens its Downloads &amp; updates page.">Microsoft Store updates${ico("open", "ic sm")}</button>
       ${current.length ? `<button class="btn ghost" data-uc-act="togglecurrent">${uc.showCurrent ? "Hide" : "Show"} up to date (${current.length})</button>` : ""}
       ${running ? `<span class="uc-note"><span class="spin"></span> re-checking…</span>` : ""}</div>`;
@@ -1761,6 +1776,8 @@ function ucAppsBody() {
           <td style="width:1%; white-space:nowrap">${ucAppAction(a)}</td></tr>`).join("")}</tbody></table></div>`
     : !ucAppsAnswered()
       ? `<div class="card">${emptyState("bang", "Couldn't check your apps", "No app source answered — the reason is above. Press Check again to retry.")}</div>`
+      : ucNothingCompared()
+        ? `<div class="card">${emptyState("q", "No apps were compared", `None of the common apps the official sources cover are installed here${ucOn("winget") ? "." : ", and the winget source is switched off."}`)}</div>`
       : `<div class="card">${emptyState("check", flags ? "Nothing newer found" : "Your apps are up to date", current.length ? `${ucPlural(current.length, "app")} checked — nothing newer found.` : "Nothing newer was found for the apps these sources recognise.")}</div>`;
   const coverage = `<div class="uc-note" style="margin-top:10px; line-height:1.5">
       ${uc.installed ? `${esc(uc.installed)} programs are installed. ` : ""}No tool can check every app:
@@ -1811,7 +1828,7 @@ function ucRender() {
   $$("#ucTabs .tab").forEach(t => t.classList.toggle("active", t.dataset.uc === uc.tab));
   const w = uc.sources.windows;
   $("#cntUcWin").textContent = w && w.state === "done" ? w.count : "";
-  $("#cntUcApps").textContent = uc.apps && ucAppsAnswered() ? ucPendingApps().length : "";
+  $("#cntUcApps").textContent = uc.apps && ucAppsAnswered() && !ucNothingCompared() ? ucPendingApps().length : "";
   setHTML($("#ucBody"), uc.tab === "windows" ? ucWindowsBody() : uc.tab === "apps" ? ucAppsBody() : ucHistoryBody());
   $("#ucConsoleCard").hidden = !(uc.consoleShown && uc.tab === "apps");
   if (refocus && !page.contains(document.activeElement)) {
@@ -4380,7 +4397,7 @@ const CHANGELOG = [
     "New Updates page. One button asks every source at once — Windows Update, your installed apps and Benchly itself — and shows the answer on one screen: four tiles for the headline, then a tab for Windows, a tab for apps, and the update history. Results appear as each source lands, so the fast ones don't wait for the slow one.",
     "Apps are checked two ways and merged into one list: the Windows Package Manager (winget) for everything its catalogue recognises, plus Benchly's own check of common apps against each vendor's official source. An app found by both appears once. Update an app from its row, update everything winget can in one go, or open the vendor's official download page — every install asks you first.",
     "Windows updates show what each one is — security, driver, definitions — with its severity, size, KB article and whether it needs a restart. If the search fails, Benchly now says why in plain English instead of just “search failed”. Windows still does the installing: one click opens Windows Update in Settings.",
-    "Straight about gaps. If a source can't be reached, or an app's latest version can't be fetched, the page says “Partly checked” or “Couldn't check” and names what's missing — “Up to date” only appears when everything you asked actually answered. If winget itself fails (blocked by policy, say) you see its reason rather than an empty list, and its results are read correctly whatever language Windows is in.",
+    "Straight about gaps. If a source can't be reached, or an app's latest version can't be fetched, the page says “Partly checked” or “Couldn't check” and names what's missing — “Up to date” only appears when everything you asked actually answered, and if none of your apps could be compared at all it says “Not compared”. If winget itself fails (blocked by policy, say) you see its reason rather than an empty list, and its results are read correctly whatever language Windows is in.",
     "Careful by default. Nothing is checked until you press the button, and you choose which sources it uses (remembered per PC). On a work PC (domain or Entra joined, or managed by WSUS) winget starts switched off, because security software on managed machines often blocks it — switch it on if your organisation allows. Windows Update always asks whichever server the PC is set up to use, so a managed PC only reports what its administrators have approved.",
     "Tidied up: the two update tabs on the Software page and the “Software updates” card in the Toolbox have moved into the new page, so there's one place to look. The Update doctor and Pending restart cards are still in the Toolbox.",
     "Under the hood: when Benchly runs as administrator it now locates winget through a part of the registry only administrators can change, rather than trusting the search path — so nothing a standard program could plant there gets run with admin rights. Benchly will also only update an app that winget itself has just listed as having an update.",

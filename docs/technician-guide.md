@@ -280,7 +280,8 @@ ones don't wait for Windows Update.
   Click a tile to jump to its detail. The badge on the left rail shows the total found.
   **Up to date** means everything that was asked answered. If a source failed, or an app's
   latest version couldn't be fetched, the tile reads **Partly checked** (or **Couldn't check**)
-  and the verdict names what's missing — press **Check again** to retry.
+  and the verdict names what's missing — press **Check again** to retry. **Not compared** means
+  the sources answered but none of the apps they cover are installed on this PC.
 - **Windows** tab — each pending update with its type (security, driver, definitions, feature…),
   severity, size, a **KB** link to Microsoft's article, and whether it needs a restart; optional
   updates are tagged. The strip above the list names the update source and when Windows last

@@ -88,7 +88,7 @@ def cim_age_days(value):
     try:
         dt = datetime.datetime.strptime(text[:10], "%Y-%m-%d")
         return max(0, int((time.time() - dt.timestamp()) / 86400))
-    except ValueError:
+    except (ValueError, OSError, OverflowError):   # not a date, or a year the platform can't represent
         return None
 
 

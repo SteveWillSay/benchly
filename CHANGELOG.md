@@ -28,9 +28,10 @@ The "one check for everything" release — a dedicated **Updates** page.
     can see, so "up to date" never quietly means "didn't look".
   - **Straight about gaps.** If one app source fails, or an app's latest version can't be fetched
     (a vendor site down, a rate limit), the Apps tile reads **Partly checked** and the verdict
-    names what's missing; if no app source answers it reads **Couldn't check**. "Up to date" is
-    only shown when everything that was asked actually answered. Counts drop as you update apps
-    from the page, without needing a re-check.
+    names what's missing; if no app source answers it reads **Couldn't check**; and if the
+    sources answered but none of the apps they cover are installed, it reads **Not compared**.
+    "Up to date" is only shown when everything that was asked actually answered. Counts drop as
+    you update apps from the page, without needing a re-check.
   - **Benchly.** The self-update check, as a tile.
   - **History & health.** Pending-restart state, the decoded Windows Update history and the health
     of the update services (the Toolbox's Update doctor, where you'd look for it).
@@ -59,7 +60,8 @@ The "one check for everything" release — a dedicated **Updates** page.
 - **winget's "restart first" result is no longer shown as success.** "Restart required *before*
   this can install" now reads as not installed; only "installed, restart to finish" counts.
 - **Update dates no longer depend on the Windows display language or calendar** — they're always
-  written `yyyy-MM-dd`.
+  written `yyyy-MM-dd`, on the Updates page, the Software page's hotfix list and the Health
+  audit's "last update" check (which could fail outright on a non-Gregorian calendar).
 - The sidebar scrolls instead of pushing its footer off-screen at the smallest window size, and a
   long confirmation list scrolls inside the dialog so its buttons stay in reach.
 
