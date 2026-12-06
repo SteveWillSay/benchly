@@ -28,7 +28,7 @@ A few flags that come in handy while you're working on it:
 | Flag | What it does |
 |---|---|
 | `--page <name>` | Open straight onto a page (`dashboard`, `security`, `network`, …) |
-| `--theme frost` | Start in the Frosted Glass theme |
+| `--theme dark` | Start in a given look: `light`, `dark` or `chevron` |
 | `--turbo` | Run the live loop at 20× — handy for soak-testing the dashboard |
 
 There's a rotating watchdog log at `%APPDATA%\Benchly\benchly.log` with a 30-second

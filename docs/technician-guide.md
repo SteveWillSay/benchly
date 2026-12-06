@@ -60,18 +60,24 @@ marks something that appears or works only when elevated.
 | **Hover anything** | Every control has a plain-English tooltip explaining it before you click. |
 | **Click-to-copy** | Serials, MACs, IPs, hashes — click to copy. |
 
-**Appearance (⊘ in the title bar).** Four themes, switched live: **Precision** (the default —
-an editorial, instrument-panel look with a **pick-your-own accent**: Iris, Coral, Amber or
-Teal), **Graphite** (the original flat-dark theme, kept pixel-for-pixel), **Frosted Glass**
-(glass over a gradient you can recolour), and **Chevron** (warm amber, all-lowercase). Your
-theme and accent are remembered. You can also boot straight into one with `--theme graphite`
-(or `frost` / `chevron`) and onto a page with `--page <name>`.
+**Appearance (bottom of the left rail).** Benchly is light and Windows-native by default, with a **dark mode**. Open **Appearance** at the
+bottom of the left rail and pick **Match Windows** (the default: it follows your Windows light or
+dark setting), **Light**, **Dark** or **Chevron** (warm amber, all-lowercase). The window's title
+bar follows your choice, and the choice is remembered. You can also start in one with
+`--theme light`, `--theme dark` or `--theme chevron`, and onto a page with `--page <name>`.
 
 ---
 
-## 4. Dashboard
+## 4. Home and Live view
 
-Your ten-second glance — the stuff you check before you've sat down.
+**Home** opens with one sentence that says how this PC is doing, then lists what needs
+attention, worst first, each with one button that takes you to the right place. Rows are
+marked Urgent, Look at, Note or Passed (a shape and a word). Home only reads and navigates. The
+pages are grouped into five sections on the left rail (Home, Inspect, Protect, Fix, Manage), each
+with its pages as tabs.
+
+**Live view** (the second tab under Home, key **1**) is your ten-second glance — the stuff you check
+before you've sat down.
 
 - **Live vitals** — CPU, RAM, disk I/O and network, each on a one-second sparkline (the loop
   pauses when the window's hidden).

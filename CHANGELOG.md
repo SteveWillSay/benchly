@@ -4,6 +4,49 @@ Every release of Benchly, newest first. Dates are when each build was cut.
 Versioning is semantic-ish: minor versions add features, patch versions fix and polish.
 The same notes show up in the app — click the version number in the corner for "What's new".
 
+## [3.0.0] — 2026-12-06
+
+"Triage" — Benchly redesigned from the ground up. This release is the foundation: the new look, the
+new navigation and the new Home page. The other pages keep their existing layout under the new look
+and will be rebuilt in the same style, section by section, in the 3.x releases.
+
+### Added
+- **Home page.** One sentence says how this PC is doing, then what needs attention is listed worst
+  first. Each row says what is wrong in plain words and has one button that takes you to the right
+  place. Notes and the checks that passed sit underneath; a side column shows live processor,
+  memory, drive and network readings and the PC's basic facts. Home only reads and navigates: it
+  never changes anything and never starts an update check.
+- **Light and dark.** Benchly is now light and Windows-native by default, with a dark mode.
+  **Appearance** (bottom of the left rail) offers Match Windows, Light, Dark and Chevron, and the
+  window's title bar follows the choice.
+- **Grouped navigation.** Five sections on a slim rail (Home, Inspect, Protect, Fix, Manage), with
+  each section's pages as tabs. A command field in the header opens the palette; Ctrl K and the
+  number keys work as before. The old dashboard is the **Live view** tab under Home.
+- **Severity as a shape and a word** (Urgent, Look at, Note, Passed), never colour alone. Windows
+  contrast themes keep the shapes, bars and switches visible.
+
+### Changed
+- Health-check wording is plainer and consistent ("restart" rather than "reboot", no capitals for
+  emphasis).
+- The session label reads "Administrator session" or "Standard session".
+- `--theme` accepts `light`, `dark` or `chevron`.
+
+### Removed
+- The Precision, Graphite and Frosted Glass looks, and the accent and background pickers. A saved
+  choice of one of these now matches Windows.
+
+### Fixed
+- Typing a number or "/" in the email-headers and scam-check boxes no longer switches page, and
+  number keys are ignored while Ctrl or Alt is held.
+- Restarting as administrator from the Toolbox now shows the repair tools straight away.
+- Confirmation dialogs appear above the process drawer and the What's new panel.
+- The Recycle and Reveal buttons in the large-files and analyzer lists appear when you point at a
+  row.
+- Live view's list of failed checks refreshes whenever the health audit is re-run.
+- Event log rows that are safe to ignore show the neutral marker.
+- The Appearance menu, the command palette and Home's verdict now work properly with a keyboard and
+  a screen reader.
+
 ## [2.16.0] — 2026-12-06
 
 The "one check for everything" release — a dedicated **Updates** page.

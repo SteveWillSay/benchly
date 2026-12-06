@@ -29,6 +29,14 @@ class Sparkline {
     this.h = rect.height;
   }
 
+  /** Re-tint after a theme switch. Only a 6-digit hex is accepted, because draw()
+      appends a hex alpha to it; anything else leaves the current colour alone. */
+  setColor(color) {
+    if (!/^#[0-9a-f]{6}$/i.test(color || "") || color === this.color) return;
+    this.color = color;
+    this.draw();
+  }
+
   push(value) {
     this.data.push(value);
     if (this.data.length > this.samples) this.data.shift();
@@ -91,6 +99,7 @@ function setRing(rootEl, score, grade) {
   const color = score >= 75 ? "var(--ok)" : score >= 60 ? "var(--warn)" : "var(--crit)";
   arc.style.strokeDasharray = `${circ}`;
   arc.style.strokeDashoffset = `${circ * (1 - score / 100)}`;
+  // amber: .ring redefines --warn as the fill amber (app.css), for the arc and the large number alike
   arc.style.stroke = color;
   num.textContent = score;
   num.style.color = color;

@@ -1,23 +1,30 @@
 /* ============================================================
    Benchly — Chevron appearance
-   Warm amber-orange on a warm-dark steel, squared corners, and a
-   chevron hazard band across the title bar. Active only when
-   <html data-theme="chevron">. Token overrides + light tweaks; no logic.
+   Warm amber-orange on a warm-dark steel, squared corners, everything
+   in lower case, and a chevron hazard band across the top bar.
+   Active only when <html data-theme="chevron">.
+
+   This is a DARK theme on top of a LIGHT :root, so the block below
+   declares EVERY token itself — nothing may leak in from app.css.
    ============================================================ */
 
 html[data-theme="chevron"] {
-  /* warm-dark surfaces */
+  color-scheme: dark;
+
+  /* warm-dark grounds */
   --canvas:  #100d0b;
   --surface: #1a1613;
   --raised:  #221c17;
   --overlay: #241d16;
 
-  /* warm hairlines */
+  /* warm hairlines; --control is the solid one that outlines buttons and fields (3:1+) */
   --border-1: rgba(255, 200, 150, 0.08);
   --border-2: rgba(255, 200, 150, 0.14);
   --border-3: rgba(255, 200, 150, 0.24);
+  --control:  #8a7663;
+  --line: var(--border-1);
 
-  /* warm text tiers (text-3 clears WCAG AA on the card surfaces) */
+  /* warm text tiers (text-3 clears AA on all four grounds) */
   --text-1: #f0ebe5;
   --text-2: #b3a89c;
   --text-3: #938778;
@@ -28,10 +35,39 @@ html[data-theme="chevron"] {
   --accent-text: #f2a866;
   --accent-bg: rgba(232, 137, 58, 0.15);
   --on-accent: #2a1505;
+  --focus: var(--accent);
+
+  /* severity, tuned for the warm ground; the warning is a yellow, clear of the amber accent */
+  --ok:   #5fc98a;  --ok-bg:   rgba(95, 201, 138, 0.12);
+  --warn: #ecc04f;  --warn-bg: rgba(236, 192, 79, 0.12);
+  --warn-mark: #ecc04f;
+  --crit: #ff7a6b;  --crit-bg: rgba(255, 122, 107, 0.12);
+  --info: #7fb2f0;  --info-bg: rgba(127, 178, 240, 0.12);
+  --unk:  #b3a89c;  --unk-bg:  rgba(179, 168, 156, 0.12);
+  --crit-solid: #ff7a6b;  --crit-solid-hover: #ff9488;  --on-crit: #2b0a08;
+
+  /* washes and fills */
+  --hover:        rgba(255, 200, 150, 0.06);
+  --hover-strong: rgba(255, 200, 150, 0.11);
+  --track:        #3b3027;
+  --scrim:        rgba(8, 6, 5, 0.64);
+  --tile-scrim:   0.50;
+
+  /* chart series — 6-digit hex (charts.js appends an alpha byte) */
+  --cpu: #5d9bf2;
+  --ram: #8286f8;
+  --dsk: #e6a13c;
+  --net: #38cf8b;
 
   /* squared corners — the industrial side of the look */
   --r1: 3px;
   --r2: 5px;
+
+  --shadow-overlay: 0 0 0 1px rgba(255, 200, 150, 0.10), 0 12px 32px rgba(0, 0, 0, 0.55);
+
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Bahnschrift", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --mono: "Cascadia Mono", Consolas, monospace;
 }
 
 /* keep controls squared even where they pin a radius */
@@ -46,8 +82,8 @@ html[data-theme="chevron"] .seg button { border-radius: var(--r1); }
 html[data-theme="chevron"] body,
 html[data-theme="chevron"] body * { text-transform: lowercase !important; }
 
-/* tracked wordmark (lower-case via the rule above) */
-html[data-theme="chevron"] .brand h1 { letter-spacing: 0.04em; font-weight: 600; }
+/* tracked amber wordmark under the tile (lower-case via the rule above) */
+html[data-theme="chevron"] .brand h1 { letter-spacing: 0.04em; font-weight: 600; color: var(--accent-text); }
 
 /* a real double-chevron glyph in the logo tile (replaces the base mark) */
 html[data-theme="chevron"] .brand .logo {
@@ -57,22 +93,52 @@ html[data-theme="chevron"] .brand .logo {
 }
 html[data-theme="chevron"] .brand .logo svg { display: none; }
 
-/* the Clippy-style tagline under the wordmark (Chevron only) */
+/* the Clippy-style tagline (Chevron only): a compact two-line tag after the host name.
+   inline-flex !important beats the inline display:none; the fixed width and the two-line
+   cap keep the top bar at one 56px row. */
 html[data-theme="chevron"] .brand-tag {
-  display: block !important;
-  margin: -6px 12px 14px; padding: 7px 9px;
-  font-size: 11px; line-height: 1.45; font-style: italic;
+  display: inline-flex !important; align-items: center;
+  flex: none; width: 236px; max-height: 36px; overflow: hidden;
+  padding: 3px 10px;
+  font-size: 12px; line-height: 15px; font-style: italic;
   color: var(--accent-text); background: var(--accent-bg);
   border-left: 2px solid var(--accent); border-radius: var(--r1);
 }
 
-/* the signature: a chevron hazard band across the very top of the title bar */
-html[data-theme="chevron"] #topbar { position: relative; }
+/* The tag needs room. On a narrow window the command field steps aside for it:
+   Search in the rail and Ctrl K open the same palette. */
+@media (max-width: 1260px) { html[data-theme="chevron"] .tb-cmd { display: none; } }
+
+/* the signature: a chevron hazard band across the very top of the top bar.
+   The bar's padding shifts down so nothing sits under the band. */
+html[data-theme="chevron"] #topbar { position: relative; padding-top: 10px; padding-bottom: 5px; }
 html[data-theme="chevron"] #topbar::before {
   content: ""; position: absolute; top: 0; left: 0; right: 0; height: 6px; pointer-events: none;
   background-repeat: repeat-x; background-size: 22px 6px;
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='22' height='6'><polygon points='0,0 11,0 17,3 11,6 0,6 6,3' fill='%23e8893a'/></svg>");
 }
 
-/* active nav reads in amber */
-html[data-theme="chevron"] .nav-item.active { background: var(--accent-bg); }
+/* the rail: where you are reads in amber */
+html[data-theme="chevron"] .rail-item.active {
+  background: var(--accent-bg); border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+/* page tabs: the active one is amber on an amber tint */
+html[data-theme="chevron"] .nav-item.active {
+  background: var(--accent-bg);
+  border-radius: var(--r1) var(--r1) 0 0;
+}
+html[data-theme="chevron"] .nav-item.active::after { left: 0; right: 0; background: var(--accent); }
+
+/* the worklist: a firmer warm line round the one surface, amber section headings */
+html[data-theme="chevron"] .worklist { border-color: var(--border-2); }
+html[data-theme="chevron"] .wl-head { color: var(--accent-text); }
+
+/* "on" is amber here, not ink */
+html[data-theme="chevron"] .switch.on,
+html[data-theme="chevron"] .uc-src.on::before { background: var(--accent); border-color: var(--accent); }
+html[data-theme="chevron"] .switch.on::after,
+html[data-theme="chevron"] .uc-src.on::after { background: var(--on-accent); }
+html[data-theme="chevron"] .seg button.on { color: var(--accent-text); box-shadow: inset 0 0 0 1px var(--accent); }
+html[data-theme="chevron"] .step-row.done .step-num { background: var(--accent); color: var(--on-accent); }

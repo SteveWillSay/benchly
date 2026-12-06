@@ -33,6 +33,12 @@ function fmtDur(secs) {
   const d = Math.floor(secs / 86400), h = Math.floor(secs % 86400 / 3600), m = Math.floor(secs % 3600 / 60);
   return d > 0 ? `${d}d ${h}h ${m}m` : h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
+/** Uptime in words, for Home's "Up for" row: "9 days 4 hours", "4 hours 12 minutes", "12 minutes". */
+function fmtUptime(secs) {
+  const d = Math.floor(secs / 86400), h = Math.floor(secs % 86400 / 3600), m = Math.floor(secs % 3600 / 60);
+  const unit = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  return d > 0 ? `${unit(d, "day")} ${unit(h, "hour")}` : h > 0 ? `${unit(h, "hour")} ${unit(m, "minute")}` : unit(Math.max(0, m), "minute");
+}
 function toast(msg, kind = "info", ms = 3800) {
   const el = document.createElement("div");
   el.className = `toast ${kind}`;
@@ -70,13 +76,48 @@ document.addEventListener("click", e => {
 });
 
 /* ================= navigation ================= */
+/* The rail holds five sections; the tab row under the top bar shows the pages of the
+   current one. Every page belongs to exactly one section. */
+const PAGE_GROUPS = {
+  home: ["home", "dashboard"],
+  inspect: ["system", "storage", "network", "processes", "software", "devices"],
+  protect: ["security", "updates", "health", "events"],
+  fix: ["toolbox", "fixit", "cleanup"],
+  manage: ["workplace", "fleet", "helper"],
+};
+const groupOf = page => Object.keys(PAGE_GROUPS).find(g => PAGE_GROUPS[g].includes(page)) || "home";
+const lastInGroup = new Map();   // section -> the page last shown there (this session only)
+const setCurrent = (el, on) => {
+  el.classList.toggle("active", on);
+  if (on) el.setAttribute("aria-current", "page"); else el.removeAttribute("aria-current");
+};
+// "dashboard" (Live view) is seeded because its static loader runs at boot; "home" is not —
+// showPage loads it, once, after boot knows whether the session is elevated.
 const loadedPages = new Set(["dashboard"]);
-let currentPage = "dashboard";
+let currentPage = "home";
 function showPage(name) {
   if (!$(`#page-${name}`)) return;
   currentPage = name;
-  $$(".nav-item").forEach(b => b.classList.toggle("active", b.dataset.page === name));
+  const group = groupOf(name);
+  lastInGroup.set(group, name);
+  $$(".rail-item[data-group]").forEach(b => setCurrent(b, b.dataset.group === group));
+  $$(".nav-item").forEach(b => {
+    setCurrent(b, b.dataset.page === name);
+    b.hidden = (b.dataset.group || groupOf(b.dataset.page)) !== group;   // only this section's tabs
+  });
   $$(".page").forEach(p => p.classList.toggle("active", p.id === `page-${name}`));
+  const content = $("#content");
+  if (content) content.scrollTop = 0;
+  // If focus was on something this change just hid (a Home action button, a tab of another
+  // section, the palette), move it to the page that opened instead of losing it.
+  const pg = $(`#page-${name}`), focused = document.activeElement;
+  if (focused && focused !== document.body && !pg.contains(focused)
+      && (focused.closest(".page") || focused.closest("#palette-veil") || focused.hidden)) {
+    if (!pg.hasAttribute("aria-label")) pg.setAttribute("aria-label", PAGE_LABELS[name] || name);
+    pg.tabIndex = -1;
+    pg.focus({ preventScroll: true });
+  }
+  let pending = null;
   if (!loadedPages.has(name)) {
     loadedPages.add(name);
     // A Map (not a plain object) so a page name can only ever resolve to one of these
@@ -86,17 +127,25 @@ function showPage(name) {
       ["software", loadSoftware], ["health", loadHealth], ["events", loadEvents],
       ["devices", loadDevices], ["toolbox", loadToolbox], ["security", loadSecurity],
       ["fleet", loadFleet], ["fixit", loadFixit], ["cleanup", loadCleanup],
-      ["workplace", loadWorkplace], ["updates", loadUpdates],
+      ["workplace", loadWorkplace], ["updates", loadUpdates], ["home", loadHome],
     ]);
     const loader = loaders.get(name);
-    if (typeof loader === "function") Promise.resolve(loader()).then(() => labelInputs()).catch(err => {
+    // Loaders wait for boot, so a page opened straight from the launch hash (after "Run as
+    // admin", say) already knows whether the session is elevated.
+    if (typeof loader === "function") pending = bootReady.then(() => loader()).then(() => labelInputs()).catch(err => {
       loadedPages.delete(name);   // allow retry by re-navigating
       toast(`Failed to load ${name}: ${err}`, "bad", 6000);
     });
   }
   if (name === "processes") startProcLoop(); else stopProcLoop();
+  return pending;   // resolves when the page's first load has painted (null if it was already loaded)
 }
 $$(".nav-item").forEach(b => b.addEventListener("click", () => showPage(b.dataset.page)));
+// A rail section reopens on the page last used there, or its first page.
+$$(".rail-item[data-group]").forEach(b => b.addEventListener("click", () => {
+  const pages = Object.hasOwn(PAGE_GROUPS, b.dataset.group) ? PAGE_GROUPS[b.dataset.group] : null;
+  if (pages) showPage(lastInGroup.get(b.dataset.group) || pages[0]);
+}));
 
 /* a11y: give every text input an accessible name from its placeholder when it lacks one,
    so screen readers announce a real label (placeholder alone isn't a reliable name). */
@@ -108,7 +157,8 @@ labelInputs();
 
 /* ---- tooltips: one on-brand floating tip for any [data-tip]; upgrades native title= ---- */
 const PAGE_TIPS = {   // sentence-case here; the Chevron theme lower-cases all text itself
-  dashboard: "Live vitals — CPU, RAM, disk & network, a health-score ring and top processes.",
+  home: "What needs attention on this PC, worst first, with live readings alongside.",
+  dashboard: "Live graphs of processor, memory, disk and network use, per-core load, the health score and top processes.",
   system: "Full hardware & OS inventory: CPU, RAM, GPU, monitor, board, BIOS and live sensors.",
   storage: "Physical disks & SMART health, volumes, and a visual space analyzer.",
   network: "Adapters, Wi-Fi, public IP, ping / traceroute / DNS, and a LAN toolkit.",
@@ -167,13 +217,16 @@ $$(".nav-item").forEach(b => { const t = PAGE_TIPS[b.dataset.page]; if (t) b.set
 
 const PAGES = ["dashboard", "system", "storage", "network", "processes", "software",
                "devices", "health", "events", "toolbox", "security", "fleet", "fixit", "helper", "cleanup", "workplace",
-               "updates"];   // append only — the first ten positions are the 1–9 / 0 number keys
+               "updates", "home"];   // append only — the first ten positions are the 1–9 / 0 number keys
 document.addEventListener("keydown", e => {
   if (e.key === "k" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); openPalette(); return; }
+  if (e.key === "Escape" && !$("#appearance-pop").hidden) { setAppearanceOpen(false, true); return; }
   if (e.key === "Escape" && e.target.tagName === "INPUT") {
     e.target.value = ""; e.target.dispatchEvent(new Event("input")); return;
   }
-  if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+  if (e.ctrlKey || e.altKey || e.metaKey) return;
+  const tgt = e.target;
+  if (tgt.tagName === "INPUT" || tgt.tagName === "SELECT" || tgt.tagName === "TEXTAREA" || tgt.isContentEditable) return;
   if ($("#modal-veil").classList.contains("open") || $("#palette-veil").classList.contains("open")) return;
   if (e.key === "/") {
     const search = $(`#page-${currentPage} input.search, #page-${currentPage} input.input`);
@@ -188,128 +241,91 @@ $("#dashAuditLink").onclick = () => showPage("health");
 $("#dashProcLink").onclick = () => showPage("processes");
 
 /* ================= theme & appearance ================= */
-const BG_PRESETS = [
-  { name: "Indigo", c: ["#6a3df0", "#2e1c66", "#29184f"] },
-  { name: "Ocean", c: ["#0a84ff", "#1b3a6e", "#0a1f3a"] },
-  { name: "Sunset", c: ["#ff6f61", "#b5277d", "#3a1b5e"] },
-  { name: "Forest", c: ["#1aa64b", "#0f5e3a", "#0a2e22"] },
-  { name: "Rose", c: ["#ff5a8a", "#a83a7a", "#3a1b3e"] },
-  { name: "Slate", c: ["#3a4a6e", "#222a40", "#14161f"] },
-];
-const hexRgb = h => {
-  const n = parseInt(h.replace("#", ""), 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-};
-const mixHex = (a, b, t) => {
-  const [r1, g1, b1] = hexRgb(a), [r2, g2, b2] = hexRgb(b);
-  const m = (x, y) => Math.round(x + (y - x) * t);
-  return `#${[m(r1, r2), m(g1, g2), m(b1, b2)].map(v => v.toString(16).padStart(2, "0")).join("")}`;
-};
-function applyTheme(name) {
-  // "icloud" kept as a back-compat alias for the renamed Frosted Glass theme.
-  // Precision is the no-attribute base; graphite/frost/chevron are attribute-scoped.
-  if (name === "frost" || name === "icloud") document.documentElement.dataset.theme = "frost";
-  else if (name === "chevron") document.documentElement.dataset.theme = "chevron";
-  else if (name === "graphite") document.documentElement.dataset.theme = "graphite";
-  else delete document.documentElement.dataset.theme;   // precision = base
+/* The PREFERENCE is auto | light | dark | chevron ("auto" follows Windows). <html data-theme>
+   always carries the RESOLVED theme — light | dark | chevron — so the CSS never has to guess.
+   Retired names (precision, graphite, frost, icloud) and anything unknown mean "auto". */
+const THEME_PREFS = ["auto", "light", "dark", "chevron"];
+const normTheme = pref => THEME_PREFS.includes(pref) ? pref : "auto";
+const darkQuery = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+const resolveTheme = pref => pref !== "auto" ? pref : (darkQuery && darkQuery.matches ? "dark" : "light");
+let themePref = "auto";
+let chromeSynced = "";   // the resolved theme last sent to the native window
+const charts = {};   // the Live view sparklines (built in startMetricsLoop); declared here so a theme switch can re-tint them
+const cssVar = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+function refreshChartColors() {
+  for (const [key, token] of [["cpu", "--cpu"], ["ram", "--ram"], ["disk", "--dsk"], ["net", "--net"]]) {
+    if (charts[key]) charts[key].setColor(cssVar(token));
+  }
+}
+function applyTheme(pref) {
+  themePref = normTheme(pref);
+  const root = document.documentElement, resolved = resolveTheme(themePref);
+  if (root.dataset.theme !== resolved) root.dataset.theme = resolved;
   // Mirror synchronously so the flash-guard can paint the saved theme before first frame.
-  try { localStorage.setItem("benchly.theme", name || "precision"); } catch (_) { /* private mode */ }
+  try { localStorage.setItem("benchly.theme", themePref); } catch (_) { /* private mode */ }
+  refreshChartColors();
+  // Keep the native title bar in step (it is drawn by Windows, not by this page).
+  if (chromeSynced !== resolved) {
+    chromeSynced = resolved;
+    api.sync_chrome(resolved).catch(() => { chromeSynced = ""; });
+  }
 }
-function applyAccent(name) {
-  // Iris is the base accent; coral/amber/teal are attribute-scoped (Precision only).
-  if (name === "coral" || name === "amber" || name === "teal") document.documentElement.dataset.accent = name;
-  else delete document.documentElement.dataset.accent;
-  try { localStorage.setItem("benchly.accent", name || "iris"); } catch (_) { /* private mode */ }
+// Follow Windows when it flips between light and dark — only while the preference is "auto".
+if (darkQuery) {
+  const onSchemeChange = () => { if (themePref === "auto") applyTheme("auto"); };
+  if (darkQuery.addEventListener) darkQuery.addEventListener("change", onSchemeChange);
+  else if (darkQuery.addListener) darkQuery.addListener(onSchemeChange);
 }
-function applyBackground(c) {
-  const root = document.documentElement.style;
-  root.setProperty("--ic-bg1", c[0]);
-  root.setProperty("--ic-bg2", c[1]);
-  root.setProperty("--ic-bg3", c[2]);
-  root.setProperty("--ic-glow", hexRgb(c[0]).join(", "));
+// Synchronous flash-guard — set the theme BEFORE first frame, so a dark or Chevron saver
+// never flashes light. app.py puts the saved light/dark/chevron choice (or a --theme flag)
+// in the launch hash, "#page,turbo,theme"; that wins. localStorage is only a fallback (the
+// WebView runs in private mode, so it rarely survives a restart). boot() reconciles after.
+const HASH_THEME = location.hash.slice(1).split(",").find(s => s === "light" || s === "dark" || s === "chevron") || "";
+{
+  let mirrored = null;
+  try { mirrored = localStorage.getItem("benchly.theme"); } catch (_) { /* private mode → one-time reconcile flash, unavoidable */ }
+  applyTheme(HASH_THEME || mirrored);
 }
-// Synchronous flash-guard — paint the saved theme + accent BEFORE first frame, so a
-// graphite/frost/chevron saver (or a non-Iris accent) never flashes the Precision default.
-// boot() reconciles against the real setting after; localStorage is just the fast mirror.
-try {
-  const st = localStorage.getItem("benchly.theme"); if (st && st !== "precision") applyTheme(st);
-  const sa = localStorage.getItem("benchly.accent"); if (sa && sa !== "iris") applyAccent(sa);
-} catch (_) { /* private mode → one-time reconcile flash, unavoidable */ }
-// A --theme launch flag still wins over the saved mirror.
-if (location.hash.includes("frost") || location.hash.includes("icloud")) applyTheme("frost");
-else if (location.hash.includes("chevron")) applyTheme("chevron");
-else if (location.hash.includes("graphite")) applyTheme("graphite");
 
-function renderSwatches(selected) {
-  $("#bgSwatches").innerHTML = BG_PRESETS.map((p, i) =>
-    `<button class="swatch-btn ${selected === i ? "sel" : ""}" data-bg="${i}" title="${p.name}"
-       style="background:linear-gradient(160deg, ${p.c[0]}, ${p.c[2]})"></button>`).join("");
-}
 function syncAppearanceUI() {
-  const theme = document.documentElement.dataset.theme || "precision";
-  $$("#themeSeg button").forEach(b => b.classList.toggle("on", b.dataset.themeChoice === theme));
-  $("#bgPicker").style.display = theme === "frost" ? "" : "none";   // gradient picker is frost-only
-  // accent picker is Precision-only (graphite/frost/chevron define their own accent)
-  const accent = document.documentElement.dataset.accent || "iris";
-  const ap = $("#accentPicker");
-  if (ap) ap.style.display = theme === "precision" ? "" : "none";
-  $$("#accentSeg button").forEach(b => b.classList.toggle("on", b.dataset.accentChoice === accent));
+  $$("#themeSeg button").forEach(b => {
+    const on = b.dataset.themeChoice === themePref;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+  });
 }
-$("#btnTheme").onclick = () => {
-  const pop = $("#appearance-pop");
-  if (pop.hidden) { syncAppearanceUI(); renderSwatches(loadedBgIndex); }
-  pop.hidden = !pop.hidden;
-};
+function setAppearanceOpen(open, refocus) {
+  const pop = $("#appearance-pop"), btn = $("#btnTheme");
+  if (open) syncAppearanceUI();
+  pop.hidden = !open;
+  btn.setAttribute("aria-expanded", open ? "true" : "false");
+  if (refocus) btn.focus();
+}
+$("#btnTheme").onclick = () => setAppearanceOpen($("#appearance-pop").hidden);
 document.addEventListener("click", e => {
   if (!$("#appearance-pop").hidden && !e.target.closest("#appearance-pop") && !e.target.closest("#btnTheme"))
-    $("#appearance-pop").hidden = true;
+    setAppearanceOpen(false);
 });
 $$("#themeSeg button").forEach(b => b.addEventListener("click", async () => {
-  const next = b.dataset.themeChoice;
-  applyTheme(next);
+  applyTheme(b.dataset.themeChoice);
   syncAppearanceUI();
-  await api.set_setting("theme", next);
+  await api.set_setting("theme", themePref);
 }));
-$$("#accentSeg button").forEach(b => b.addEventListener("click", async () => {
-  const next = b.dataset.accentChoice;
-  applyAccent(next);
-  syncAppearanceUI();
-  await api.set_setting("accent", next);
-}));
-let loadedBgIndex = 0;
-$("#bgSwatches").addEventListener("click", async e => {
-  const b = e.target.closest("[data-bg]");
-  if (!b) return;
-  const i = +b.dataset.bg;
-  loadedBgIndex = i;
-  applyBackground(BG_PRESETS[i].c);
-  renderSwatches(i);
-  await api.set_setting("frost_bg", BG_PRESETS[i].c);
-});
-$("#bgApplyCustom").onclick = async () => {
-  const c1 = $("#bgC1").value, c2 = $("#bgC2").value;
-  const c = [c1, mixHex(c1, c2, 0.55), c2];
-  loadedBgIndex = -1;
-  applyBackground(c);
-  renderSwatches(-1);
-  await api.set_setting("frost_bg", c);
-};
 
 /* ================= boot ================= */
 let isAdmin = false;
+async function elevate() {
+  let r;
+  try { r = await api.relaunch_as_admin(currentPage); } catch (e) { r = { ok: false, error: String(e) }; }
+  if (!r || !r.ok) toast((r && r.error) || "Couldn't restart Benchly as administrator.", "bad");
+}
 async function boot() {
-  if (!/frost|icloud|chevron|graphite/.test(location.hash)) {   // no --theme flag → honour the saved choice
-    try { applyTheme((await api.get_setting("theme")) || "precision"); } catch { /* default */ }
+  if (!HASH_THEME) {   // no --theme flag → honour the saved choice (a retired name just reads as "auto")
+    try {
+      const saved = await api.get_setting("theme");
+      if (saved == null || typeof saved === "string") applyTheme(saved);   // an error object is not a choice
+    } catch { /* keep what the mirror painted */ }
   }
-  try { applyAccent((await api.get_setting("accent")) || "iris"); } catch { /* default iris */ }
-  try {
-    const savedBg = (await api.get_setting("frost_bg")) || (await api.get_setting("icloud_bg"));
-    if (Array.isArray(savedBg) && savedBg.length === 3) {
-      applyBackground(savedBg);
-      loadedBgIndex = BG_PRESETS.findIndex(p => p.c[0] === savedBg[0] && p.c[2] === savedBg[2]);
-      $("#bgC1").value = savedBg[0]; $("#bgC2").value = savedBg[2];
-    }
-  } catch { /* default gradient */ }
   const info = await api.app_info();
   isAdmin = info.is_admin;
   // Hide every elevation-gated control/field until elevated (see .admin-only in CSS).
@@ -325,17 +341,13 @@ async function boot() {
   $("#tbHost").textContent = info.hostname;
   $("#tbSub").textContent = info.os_quick;
   const priv = $("#tbPriv");
-  priv.textContent = isAdmin ? "Elevated" : "Standard";
-  priv.classList.add(isAdmin ? "ok" : "warn");
-  priv.title = isAdmin ? "Running elevated — all tools available"
-                       : "Standard user — tools that need elevation are hidden. Use Run as admin to show them.";
+  priv.textContent = isAdmin ? "Administrator session" : "Standard session";   // plain words; no status colour
+  priv.title = isAdmin ? "Running as administrator. All tools are available."
+                       : "Standard session. Tools that need administrator rights are hidden. Use Run as admin to show them.";
   if (!isAdmin) {
     const btn = $("#btnElevate");
     btn.style.display = "";
-    btn.onclick = async () => {
-      const r = await api.relaunch_as_admin(currentPage);
-      if (!r.ok) toast(r.error, "bad");
-    };
+    btn.onclick = elevate;
   }
   startMetricsLoop();
   loadDashboardStatic();
@@ -366,19 +378,18 @@ function setHTML(el, html) {
 }
 
 /* ================= dashboard: live loop ================= */
-const charts = {};
-let coreEls = null;
+let coreEls = null;   // (`charts` is declared with the theme code, which re-tints it)
 function startMetricsLoop() {
-  const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  charts.cpu = new Sparkline($("#chCpu"), { color: css("--cpu") });
-  charts.ram = new Sparkline($("#chRam"), { color: css("--ram") });
-  charts.disk = new Sparkline($("#chDisk"), { color: css("--dsk"), max: null });
-  charts.net = new Sparkline($("#chNet"), { color: css("--net"), max: null });
+  charts.cpu = new Sparkline($("#chCpu"), { color: cssVar("--cpu") });
+  charts.ram = new Sparkline($("#chRam"), { color: cssVar("--ram") });
+  charts.disk = new Sparkline($("#chDisk"), { color: cssVar("--dsk"), max: null });
+  charts.net = new Sparkline($("#chNet"), { color: cssVar("--net"), max: null });
   pollLoop(1000, tickMetrics);
 }
 async function tickMetrics() {
   let m;
   try { m = await api.get_metrics(); } catch { return; }
+  updateHomeLive(m);   // Home's "Live now" column and "Up for" — first, so it never waits on the Live view
 
   $("#stCpu").innerHTML = `${m.cpu.toFixed(0)}<small>%</small>`;
   $("#stCpuMeta").textContent = m.cpu_mhz ? `${(m.cpu_mhz / 1000).toFixed(2)} GHz · ${m.proc_count} processes` : `${m.proc_count} processes`;
@@ -411,10 +422,10 @@ async function tickMetrics() {
     coreEls[i].querySelector(".pct").textContent = v >= 1 ? Math.round(v) : "";
   });
 
-  $("#tbUptimeVal").textContent = fmtDur(Date.now() / 1000 - m.boot_time);
-  if (m.battery) {
-    $("#tbBattery").style.display = "";
-    $("#tbBatteryVal").textContent = `${m.battery.percent}%${m.battery.plugged ? " · mains" : ""}`;
+  const tbBattery = $("#tbBattery"), tbBatteryVal = $("#tbBatteryVal");
+  if (m.battery && tbBattery && tbBatteryVal) {
+    tbBattery.style.display = "";   // a span now — clearing the inline "none" is enough
+    tbBatteryVal.textContent = `${m.battery.percent}%${m.battery.plugged ? " · mains" : ""}`;
   }
   updateQuickVitals(m);
 }
@@ -466,17 +477,24 @@ async function refreshDashProcs() {
 }
 
 /* dashboard static cards */
+/* Live view's short list of the worst checks. Called wherever the audit is (re)read, so it
+   never sits stale beside a fresh score. */
+function renderDashHealth(h) {
+  const box = $("#dashHealthSummary");
+  if (!box || !h || !Array.isArray(h.checks)) return;
+  const worst = h.checks.filter(c => c.status === "bad").concat(h.checks.filter(c => c.status === "warn")).slice(0, 3);
+  box.className = "";
+  box.innerHTML = worst.length
+    ? worst.map(c => `<div class="sum-row">${pill(c.status === "bad" ? "bad" : "warn", c.status === "bad" ? "Fail" : "Warn")}<span>${esc(c.label)}</span></div>`).join("")
+    : `<div class="sum-row">${pill("good", "All clear")}<span>No failed checks</span></div>`;
+}
 async function loadDashboardStatic() {
   pollLoop(3000, refreshDashProcs);
 
   api.get_health().then(h => {
     setRing($("#dashRing"), h.score, h.grade);
     setAuditVitals(h);
-    const worst = h.checks.filter(c => c.status === "bad").concat(h.checks.filter(c => c.status === "warn")).slice(0, 3);
-    $("#dashHealthSummary").className = "";
-    $("#dashHealthSummary").innerHTML = worst.length
-      ? worst.map(c => `<div style="margin-bottom:8px">${pill(c.status === "bad" ? "bad" : "warn", c.status === "bad" ? "Fail" : "Warn")} <span style="font-size:12px">${esc(c.label)}</span></div>`).join("")
-      : `<div>${pill("good", "All clear")} <span style="font-size:12px">No failed checks</span></div>`;
+    renderDashHealth(h);
   }).catch(() => { $("#dashHealthSummary").className = ""; $("#dashHealthSummary").innerHTML = emptyState("bang", "Couldn't load health"); });
 
   api.get_inventory().then(inv => {
@@ -518,6 +536,336 @@ $("#dashVolumes").addEventListener("click", e => {
   showPage("storage");
   analyzePath(`${link.dataset.drive}:\\`);
 });
+
+/* ================= HOME page ================= */
+/* Home is a worklist built from the health audit: what is wrong, worst first, one action each.
+   It adds no signals of its own — it reads the same get_health payload as the Health audit
+   page (status good | warn | bad | unknown per check) and never starts a network check. */
+
+/* The plain-English sentence for each check, by status. Anything not listed falls back to
+   the check's own label. The detail line under it is the backend's text, unchanged. */
+const HOME_SENTENCES = {
+  av_rt:      { bad: "Real-time antivirus protection is off" },
+  av_sig:     { warn: "Antivirus definitions are out of date" },
+  fw:         { bad: "Windows Firewall is off for at least one kind of network" },
+  bitlocker:  { warn: "Device encryption is off" },
+  uac:        { bad: "User Account Control is off" },
+  secureboot: { warn: "Secure Boot is off" },
+  tpm:        { warn: "The TPM security chip is present but not turned on" },
+  updates:    { warn: "Windows has not installed updates for a while" },
+  reboot:     { warn: "A restart is pending" },
+  uptime:     { warn: "This PC has not restarted for over two weeks" },
+  diskfree:   { bad: "Drive C: is almost full", warn: "Drive C: is getting full" },
+  smart:      { bad: "A disk is reporting problems" },
+  ram:        { bad: "Memory is nearly full", warn: "Memory is nearly full" },
+  battery:    { bad: "The battery is wearing out", warn: "The battery is wearing out" },
+};
+/* One action per row. Every action only navigates or opens something — none runs a fix.
+   page = the page to show; click = a read-only control pressed on arrival (the pattern the
+   command palette uses); scroll = an element brought into view; uri = an ms-settings target
+   for api.open_settings; run = a named function. Keys starting "_" are Home's own rows. */
+const HOME_SEC_OVERVIEW = `#secTabs [data-sec="overview"]`;
+const HOME_ACTIONS = {
+  diskfree:   { label: "Free up space", page: "cleanup", click: `#cleanTabs [data-clean="junk"]` },
+  smart:      { label: "See disk health", page: "storage" },
+  ram:        { label: "See what is using memory", page: "processes" },
+  av_rt:      { label: "Open Security", page: "security", click: HOME_SEC_OVERVIEW },
+  av_sig:     { label: "Open Security", page: "security", click: HOME_SEC_OVERVIEW },
+  fw:         { label: "Open Security", page: "security", click: HOME_SEC_OVERVIEW },
+  bitlocker:  { label: "Open Security", page: "security", click: HOME_SEC_OVERVIEW },
+  uac:        { label: "Open Security", page: "security", click: HOME_SEC_OVERVIEW },
+  secureboot: { label: "Open Security", page: "security", click: HOME_SEC_OVERVIEW },
+  tpm:        { label: "Open Security", page: "security", click: HOME_SEC_OVERVIEW },
+  updates:    { label: "Open Updates", page: "updates" },
+  reboot:     { label: "See why", page: "toolbox", click: "#btnRebootCheck", scroll: "#btnRebootCheck" },
+  // uptime has no action on purpose: its detail line is the whole story.
+  battery:    { label: "See battery health", page: "system", scroll: "#btnBatteryReport" },
+  _admin:     { label: "Run as admin", run: "elevate" },
+  _health:    { label: "Open Health audit", page: "health" },
+  _updates:   { label: "Open Updates", page: "updates" },
+};
+/* Short names, for the "need administrator rights" note … */
+const HOME_NAMES = {
+  av_rt: "antivirus", av_sig: "antivirus definitions", fw: "the firewall", bitlocker: "device encryption",
+  uac: "User Account Control", secureboot: "Secure Boot", tpm: "the TPM security chip", updates: "Windows updates",
+  reboot: "pending restart", uptime: "time since the last restart", diskfree: "free space on drive C:",
+  smart: "disk health", ram: "memory", battery: "battery health",
+};
+/* … and what a pass means, for the one-line summary on the collapsed "Passed" row. */
+const HOME_PASSED = {
+  av_rt: "antivirus on", av_sig: "antivirus definitions current", fw: "firewall on", bitlocker: "device encryption on",
+  uac: "User Account Control on", secureboot: "Secure Boot on", tpm: "TPM enabled", updates: "Windows updates recent",
+  reboot: "no restart pending", uptime: "restarted recently", diskfree: "plenty of free space on drive C:",
+  smart: "disk health good", ram: "memory not under pressure", battery: "battery health good",
+};
+const HOME_SEV_WORD = { urgent: "Urgent", look: "Look at", note: "Note", passed: "Passed" };
+
+const home = { loaded: false, run: null, health: null, error: "", passedOpen: false };
+const homeOwn = (table, key) => Object.hasOwn(table, key) ? table[key] : null;
+const homeCap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : "";
+const homeJoin = words => words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}` : (words[0] || "");
+
+/* The Updates row. It only reports what the Updates page already found this session. */
+function homeUpdatesRow() {
+  if (uc.running) {
+    return { sev: "note", title: "Updates are being checked now", detail: "This row changes when the check finishes.", act: "_updates" };
+  }
+  if (!uc.stamp || !Object.keys(uc.sources).length) {
+    return { sev: "note", title: "Updates have not been checked this session", detail: "Nothing is checked until you ask.", act: "_updates" };
+  }
+  const n = ucTotal();
+  if (!n) {   // nothing waiting — unless a source failed, which is not the same as "all clear"
+    const failed = Object.values(uc.sources).some(s => s && s.state === "error");
+    return failed ? { sev: "note", title: "Some updates could not be checked",
+                      detail: "Open Updates to see which check did not answer.", act: "_updates" } : null;
+  }
+  const w = uc.sources.windows, b = uc.sources.benchly, apps = ucPendingApps().length, bits = [];
+  if (w && w.state === "done" && w.count) bits.push(ucPlural(w.count, "Windows update"));
+  if (apps) bits.push(ucPlural(apps, "app"));
+  if (b && b.state === "done" && b.newer) bits.push("a newer Benchly");
+  return { sev: "look", title: n === 1 ? "1 update is waiting" : `${n} updates are waiting`,
+           detail: bits.length ? `${homeCap(bits.join(", "))}.` : "", act: "_updates" };
+}
+
+/* Sort the audit into the rows Home shows. "unknown" is not a finding. */
+function homeModel(h) {
+  const checks = h.checks.filter(c => c && c.id);
+  const byWeight = (a, b) => (b.weight || 0) - (a.weight || 0);   // sort is stable: ties keep audit order
+  const withStatus = s => checks.filter(c => c.status === s).sort(byWeight);
+  const row = (c, sev) => {
+    const s = homeOwn(HOME_SENTENCES, c.id);
+    return { sev, title: (s && s[c.status]) || c.label || c.id, detail: c.detail || "", act: homeOwn(HOME_ACTIONS, c.id) ? c.id : "" };
+  };
+  const urgent = withStatus("bad").map(c => row(c, "urgent"));
+  const look = withStatus("warn").map(c => row(c, "look"));
+  const passed = withStatus("good");
+  const unknown = checks.filter(c => c.status === "unknown");
+  const notes = [];
+  const upd = homeUpdatesRow();
+  if (upd) (upd.sev === "look" ? look : notes).push(upd);
+  // Only the checks that say they need elevation — an unreadable check on an elevated
+  // session (BitLocker on a Home edition, say) is not something "Run as admin" can fix.
+  const needAdmin = isAdmin ? [] : unknown.filter(c => /administrator/i.test(c.detail || ""));
+  if (needAdmin.length) {
+    notes.unshift({
+      sev: "note",
+      title: needAdmin.length === 1 ? "1 check needs administrator rights to read"
+                                    : `${needAdmin.length} checks need administrator rights to read`,
+      detail: `${homeCap(homeJoin(needAdmin.map(c => homeOwn(HOME_NAMES, c.id) || c.label || c.id)))}.`,
+      act: "_admin",
+    });
+  }
+  // Anything else that could not be read is named too, so "healthy" is never claimed over a gap.
+  const unread = unknown.filter(c => !needAdmin.includes(c));
+  if (unread.length) {
+    notes.push({
+      sev: "note",
+      title: unread.length === 1 ? "1 check could not be read" : `${unread.length} checks could not be read`,
+      detail: `${homeCap(homeJoin(unread.map(c => homeOwn(HOME_NAMES, c.id) || c.label || c.id)))}.`,
+      act: "_health",
+    });
+  }
+  return { urgent, look, notes, passed, unknown, total: checks.length };
+}
+function homeVerdict(m) {
+  const U = m.urgent.length, L = m.look.length, N = m.passed.length, M = m.unknown.length;
+  if (U) return `This PC needs attention: ${ucPlural(U, "urgent problem")}${L ? ` and ${ucPlural(L, "thing")} to look at` : ""}.`;
+  if (L) return `${ucPlural(L, "thing")} to look at on this PC. Nothing urgent.`;
+  if (!N) return "None of the checks on this PC could be read.";
+  return M ? `Nothing needs attention, but ${M} of ${ucPlural(N + M, "check")} could not be read.`
+           : `This PC looks healthy. All ${ucPlural(N, "check")} passed.`;
+}
+function homeRowHtml(r, primary) {
+  const a = r.act ? homeOwn(HOME_ACTIONS, r.act) : null;
+  return `<li class="wl-row"><span class="sev sev-${r.sev}">${HOME_SEV_WORD[r.sev]}</span>`
+    + `<div class="wl-main"><p class="wl-title">${esc(r.title)}</p>${r.detail ? `<p class="wl-detail">${esc(r.detail)}</p>` : ""}</div>`
+    + (a ? `<button class="btn${primary ? " primary" : ""}" data-home-act="${esc(r.act)}">${esc(a.label)}</button>` : "")
+    + `</li>`;
+}
+const homeEmptyHtml = (title, detail) =>
+  `<div class="wl-row wl-empty"><div class="wl-main"><p class="wl-title">${esc(title)}</p><p class="wl-detail">${esc(detail)}</p></div></div>`;
+
+function renderHome() {
+  if (!home.loaded) return;
+  const verdictEl = $("#homeVerdict"), stampEl = $("#homeStamp"), list = $("#homeList");
+  const h = home.health;
+  if (!h) {
+    const why = home.error || "The app gave no answer";
+    if (verdictEl) verdictEl.textContent = "This PC could not be checked.";
+    if (stampEl) stampEl.textContent = "";
+    if (list) setHTML(list, homeEmptyHtml("The health audit did not finish",
+      `${why}${/[.!?]$/.test(why) ? "" : "."} Press Check again to retry.`));
+    return;
+  }
+  const m = homeModel(h);
+  const verdict = homeVerdict(m);
+  if (verdictEl && verdictEl.textContent !== verdict) verdictEl.textContent = verdict;   // a live region: only speak a change
+  if (stampEl) {
+    const at = /\d\d:\d\d$/.test(h.generated || "") ? h.generated.slice(-5) : "";
+    stampEl.textContent = `${at ? `Checked at ${at}. ` : ""}${ucPlural(m.total, "check")} ran.`;
+  }
+  if (!list) return;
+  // One filled button on the screen at most: the first finding's. A note never gets it.
+  let i = 0;
+  const rows = group => group.map(r => homeRowHtml(r, i++ === 0 && r.sev !== "note")).join("");
+  // Notes get their own heading, so the verdict's "things to look at" count equals the rows under "Look at".
+  let html = "";
+  if (m.urgent.length) html += `<h2 class="wl-head">Urgent</h2><ol class="wl">${rows(m.urgent)}</ol>`;
+  if (m.look.length) {
+    html += `<h2 class="wl-head">Look at</h2><ol class="wl"${m.urgent.length ? ` start="${m.urgent.length + 1}"` : ""}>${rows(m.look)}</ol>`;
+  }
+  if (m.notes.length) {
+    html += `<h2 class="wl-head">Notes</h2><ol class="wl" start="${m.urgent.length + m.look.length + 1}">${rows(m.notes)}</ol>`;
+  }
+  if (m.passed.length) {
+    const open = home.passedOpen;
+    const summary = homeCap(m.passed.slice(0, 4).map(c => homeOwn(HOME_PASSED, c.id) || c.label || c.id).join(", "));
+    html += `<div class="wl-row wl-passed"><span class="sev sev-passed">Passed</span>`
+      + `<div class="wl-main"><p class="wl-title">${esc(ucPlural(m.passed.length, "check"))} passed</p><p class="wl-detail">${esc(summary)}.</p></div>`
+      + `<button class="btn" id="btnHomePassed" aria-expanded="${open ? "true" : "false"}" aria-controls="homePassedList">${open ? "Hide" : "Show"}</button></div>`
+      + `<ol class="wl wl-passed-list" id="homePassedList"${open ? "" : " hidden"}>`
+      + m.passed.map(c => homeRowHtml({ sev: "passed", title: homeCap(homeOwn(HOME_PASSED, c.id) || "") || c.label || c.id, detail: c.detail || "", act: "" }, false)).join("")
+      + `</ol>`;
+  }
+  setHTML(list, html || homeEmptyHtml("Nothing to show", "None of the checks returned a reading. Press Check again to retry."));
+}
+
+function homeFacts(inv) {
+  if (!inv || !inv.system || !inv.os) return;   // {ok:false} or an unexpected shape → leave the dashes
+  const set = (sel, text) => { const el = $(sel); if (el) el.textContent = text || "—"; };
+  const maker = String(inv.system.manufacturer ?? "").trim(), model = String(inv.system.model ?? "").trim();
+  set("#hfModel", model.toLowerCase().startsWith(maker.toLowerCase()) ? model : `${maker} ${model}`.trim());
+  const build = inv.os.build ?? inv.os.version;
+  set("#hfOs", `${inv.os.name ?? "Windows"}${build ? `, build ${build}` : ""}`);
+  const cpu = (Array.isArray(inv.cpus) && inv.cpus[0]) || {};
+  set("#hfCpu", cpu.name ? `${cpu.name}${cpu.cores ? ` (${ucPlural(cpu.cores, "core")})` : ""}` : "");
+  set("#hfRam", inv.ram_total ? fmtBytes(inv.ram_total).replace(".0 ", " ") : "");
+}
+
+/* A re-check from Home refreshed the audit, so keep the other places that show it in step. */
+function homeShareHealth(h) {
+  try {
+    if (loadedPages.has("health")) { loadHealth().catch(() => {}); return; }   // repaints both rings + the vitals
+    const ring = $("#dashRing");
+    if (ring) setRing(ring, h.score, h.grade);
+    setAuditVitals(h);
+    renderDashHealth(h);
+  } catch (_) { /* Home itself is already painted */ }
+}
+/* The Health audit page re-ran the audit → Home shows the same result. No-op before Home loads. */
+function homeAdoptHealth(h) {
+  if (!home.loaded || home.run || !h || !Array.isArray(h.checks) || !h.checks.length) return;
+  home.health = h; home.error = "";
+  renderHome();
+}
+/* Called at the end of ucRender so the Updates row follows the Updates page. No-op before Home loads. */
+function homeRefreshUpdates() {
+  if (home.loaded && !home.run) renderHome();
+}
+
+/* Never rejects: a failed audit is shown in the list, and "Check again" stays usable.
+   A second call while one is running returns the same run (the button is disabled meanwhile). */
+function loadHome(refresh = false) {
+  if (home.run) return home.run;
+  home.run = (async () => {
+    const btn = $("#btnHomeRecheck");
+    const hadFocus = !!btn && document.activeElement === btn;
+    if (btn) { btn.disabled = true; btn.textContent = "Checking…"; }
+    if (refresh) { const st = $("#homeStamp"); if (st) st.textContent = "Checking…"; }
+    try {
+      await bootReady;   // the "need administrator rights" row depends on isAdmin
+      const [hRes, iRes] = await Promise.allSettled([api.get_health(refresh), api.get_inventory()]);
+      if (iRes.status === "fulfilled") homeFacts(iRes.value);
+      const h = hRes.status === "fulfilled" ? hRes.value : null;
+      if (h && Array.isArray(h.checks) && h.checks.length) { home.health = h; home.error = ""; }
+      else {
+        home.health = null;
+        home.error = hRes.status === "rejected" ? String((hRes.reason && hRes.reason.message) || hRes.reason)
+                                                : String((h && h.error) || "");
+      }
+      home.loaded = true;
+      renderHome();
+      if (refresh && home.health) homeShareHealth(home.health);
+    } catch (err) {
+      home.health = null; home.error = String((err && err.message) || err); home.loaded = true;
+      try { renderHome(); } catch (_) { /* nothing more to show */ }
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = "Check again"; }
+      if (hadFocus && document.activeElement === document.body) btn.focus({ preventScroll: true });
+      home.run = null;
+    }
+  })();
+  return home.run;
+}
+
+function homeRunAction(key) {
+  const a = homeOwn(HOME_ACTIONS, key);
+  if (!a) return;
+  if (a.run === "elevate") { elevate(); return; }
+  if (a.uri) { api.open_settings(a.uri); return; }
+  if (!a.page) return;
+  const pending = showPage(a.page);
+  if (a.click) $(a.click)?.click();
+  // scroll once the page's first load has painted, so the target is where it will stay
+  if (a.scroll) Promise.resolve(pending).then(() => setTimeout(() => $(a.scroll)?.scrollIntoView({ block: "center" }), 60));
+}
+$("#homeList")?.addEventListener("click", e => {
+  const toggle = e.target.closest("#btnHomePassed");
+  if (toggle) {
+    home.passedOpen = !home.passedOpen;
+    toggle.setAttribute("aria-expanded", home.passedOpen ? "true" : "false");
+    toggle.textContent = home.passedOpen ? "Hide" : "Show";
+    const passedList = $("#homePassedList");
+    if (passedList) passedList.hidden = !home.passedOpen;
+    return;
+  }
+  const b = e.target.closest("[data-home-act]");
+  if (b) homeRunAction(b.dataset.homeAct);
+});
+$("#btnHomeRecheck")?.addEventListener("click", () => { loadHome(true); });
+
+/* "Live now" on Home, fed by the one metrics poll (tickMetrics) that already runs every
+   second on every page. Cheap: element refs are looked up once and the DOM is only written
+   when a value changed. Safe when the Home markup is absent. */
+let homeLive = null;
+function updateHomeLive(m) {
+  if (!m || !m.ram) return;
+  if (!homeLive) {
+    homeLive = Object.fromEntries(["hlCpu", "hlCpuBar", "hlRam", "hlRamBar", "hlDisk", "hlDiskBar", "hlNet", "tbUptimeVal"]
+      .map(id => [id, document.getElementById(id)]));
+  }
+  const el = homeLive;
+  const text = (node, t) => { if (node && node.textContent !== t) node.textContent = t; };
+  const bar = (node, pct, cls = "") => {
+    if (!node) return;
+    const w = `${Math.max(0, Math.min(100, Math.round(pct)))}%`;
+    if (node.style.width !== w) node.style.width = w;
+    node.classList.toggle("warn", cls === "warn");
+    node.classList.toggle("bad", cls === "bad");
+  };
+  const GB = 1073741824;
+  const cpu = Number(m.cpu) || 0;
+  text(el.hlCpu, `${cpu.toFixed(0)}%`);
+  bar(el.hlCpuBar, cpu);
+  // thresholds below are the ones updateQuickVitals uses
+  const ramPct = Number(m.ram.percent) || 0, ramTotal = m.ram.total / GB;
+  const ramTotalText = Math.abs(ramTotal - Math.round(ramTotal)) <= 0.35 ? String(Math.round(ramTotal)) : ramTotal.toFixed(1);
+  text(el.hlRam, `${ramPct.toFixed(0)}%, ${(m.ram.used / GB).toFixed(1)} of ${ramTotalText} GB`);
+  // the reading carries the same state as its bar, as a shape (see .live-v.warn / .bad)
+  const mark = (node, cls) => { if (node) { node.classList.toggle("warn", cls === "warn"); node.classList.toggle("bad", cls === "bad"); } };
+  const ramCls = ramPct < 85 ? "" : "warn";
+  bar(el.hlRamBar, ramPct, ramCls);
+  mark(el.hlRam, ramCls);
+  if (m.sys_disk) {
+    const usedPct = Number(m.sys_disk.percent) || 0, freePct = 100 - usedPct, free = m.sys_disk.total - m.sys_disk.used;
+    text(el.hlDisk, `${usedPct.toFixed(0)}% full, ${fmtBytes(free, free < 10 * GB || free >= 1024 * GB ? 1 : 0)} free`);
+    const diskCls = freePct >= 15 ? "" : freePct >= 8 ? "warn" : "bad";
+    bar(el.hlDiskBar, usedPct, diskCls);
+    mark(el.hlDisk, diskCls);
+  }
+  if (m.rates) text(el.hlNet, `${fmtRate(m.rates.net_down)} down, ${fmtRate(m.rates.net_up)} up`);
+  if (m.boot_time) text(el.tbUptimeVal, fmtUptime(Date.now() / 1000 - m.boot_time));
+}
 
 /* ================= SYSTEM page ================= */
 async function loadSystem(refresh = false) {
@@ -668,7 +1016,7 @@ const EXT_CATS = [
   { k: "images",    c: "var(--net)",  name: "Images",    e: ["jpg", "jpeg", "png", "gif", "bmp", "webp", "svg", "ico", "heic", "tif", "tiff", "raw", "psd"] },
   { k: "video",     c: "var(--ram)",  name: "Video",     e: ["mp4", "mkv", "avi", "mov", "wmv", "flv", "webm", "m4v", "mpg", "mpeg"] },
   { k: "audio",     c: "var(--info)", name: "Audio",     e: ["mp3", "wav", "flac", "aac", "ogg", "m4a", "wma", "aiff"] },
-  { k: "documents", c: "var(--warn)", name: "Documents", e: ["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "rtf", "csv", "md", "epub"] },
+  { k: "documents", c: "var(--warn-mark)", name: "Documents", e: ["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "rtf", "csv", "md", "epub"] },
   { k: "archives",  c: "var(--dsk)",  name: "Archives",  e: ["zip", "7z", "rar", "tar", "gz", "bz2", "xz", "iso", "cab", "msi"] },
   { k: "code",      c: "var(--ok)",   name: "Code/data", e: ["js", "ts", "py", "c", "cpp", "cs", "java", "go", "rs", "html", "css", "json", "xml", "sql", "sh", "ps1", "bat", "yml", "yaml"] },
   { k: "binaries",  c: "var(--crit)", name: "Binaries",  e: ["exe", "dll", "sys", "bin", "dmp", "vhd", "vhdx", "dat", "db", "pak"] },
@@ -1071,7 +1419,7 @@ $("#btnEnvAudit").onclick = async () => {
     ? `<div class="dom-flag warn">${ico("bang")}<span>${r.problem_count} PATH entr${r.problem_count === 1 ? "y has" : "ies have"} a problem (highlighted below).</span></div>`
     : `<div class="dom-flag good">${ico("check")}<span>PATH is clean — every entry exists, no duplicates.</span></div>`;
   const rows = r.entries.map(e => `<div class="dr">
-    <span class="dk mono" style="font-size:11px; ${e.ok ? "" : "color:var(--warn,#d98a3a)"}">${esc(e.value)}</span>
+    <span class="dk mono" style="font-size:11px; ${e.ok ? "" : "color:var(--warn)"}">${esc(e.value)}</span>
     <span class="dv">${e.ok ? `<span class="muted">${esc(e.scope)}</span>` : pill("warn", esc(e.problems.join(", ")))}</span></div>`).join("");
   const vw = r.var_warnings.length ? `<div class="dom-sec"><h4>Variables pointing at a missing folder</h4>${
     r.var_warnings.map(v => `<div class="dr"><span class="dk strong">${esc(v.name)}</span><span class="dv mono" style="font-size:11px">${esc(v.value)}</span></div>`).join("")}</div>` : "";
@@ -1842,6 +2190,7 @@ function ucRender() {
   const badge = $("#navUcBadge"), total = ucTotal();
   badge.hidden = !total; badge.textContent = total > 99 ? "99+" : total;
   badge.setAttribute("aria-label", total ? `${total} updates available` : "");
+  homeRefreshUpdates();   // Home's Updates row reports this same state
 }
 function ucSwitchTab(tab) {
   uc.tab = tab;
@@ -2029,6 +2378,8 @@ async function loadHealth(refresh = false) {
   setRing($("#healthRing"), h.score, h.grade);
   setRing($("#dashRing"), h.score, h.grade);
   setAuditVitals(h);
+  renderDashHealth(h);
+  homeAdoptHealth(h);   // Home lists the same audit
   $("#healthMeta").textContent = `Audited ${h.generated}${h.is_admin ? " · elevated" : " · standard user"}`;
 
   const iconFor = { good: "check", warn: "bang", bad: "x", unknown: "q" };
@@ -2048,7 +2399,7 @@ async function loadHealth(refresh = false) {
         </div>
       </div>`;
     }).join("") + `</div>`;
-  }).join("") + (!h.is_admin ? `<div class="card" style="border-color:rgba(232,179,57,.25)">
+  }).join("") + (!h.is_admin ? `<div class="card">
       <div class="row">${ico("shield")}
       <div style="flex:1; font-size:12.5px" class="muted">Checks marked N/A need elevation (BitLocker, TPM, Secure Boot, SMART counters). Use <b>Run as admin</b> in the title bar.</div></div></div>` : "");
 }
@@ -2247,7 +2598,7 @@ function renderEventSummary() {
 
   window._evSummaryActions = rows.map(r => r.kb?.action?.run || null);
   $("#evSummaryBody").innerHTML = rows.length ? `<div class="card">` + rows.map((g, i) => `
-    <div class="check ${g.level === "warning" ? "warn" : "bad"}${g.kb?.benign ? " unknown" : ""}">
+    <div class="check ${g.kb?.benign ? "unknown" : g.level === "warning" ? "warn" : "bad"}">
       <div class="icon">${ico(g.kb?.benign ? "check" : g.level === "warning" ? "bang" : "x")}</div>
       <div class="body">
         <div class="title">${esc(g.kb?.title || g.source)}
@@ -2621,10 +2972,10 @@ $("#btnRebootCheck").onclick = async () => {
     ? `<div class="dom-flag warn">${ico("bang")}<span>${esc(r.summary)}</span></div>`
     : `<div class="dom-flag good">${ico("check")}<span>${esc(r.summary)}</span></div>`;
   const rows = r.signals.map(s => `<div class="dr">
-    <span class="dk">${s.set ? ico("bang", "ic sm") : ico("check", "ic sm")} ${esc(s.label)}</span>
-    <span class="dv"><span class="${s.set ? "strong" : "muted"}">${s.set ? "waiting on reboot" : "clear"}</span>
-      <div class="muted" style="font-size:11px; line-height:1.45; margin-top:2px">${esc(s.detail)}</div>
-      <div class="mono" style="font-size:10.5px; opacity:.6; margin-top:2px">${esc(s.where)}</div></span></div>`).join("");
+    <span class="dk"><span class="pill ${s.set ? "warn" : "good"}"></span> ${esc(s.label)}</span>
+    <span class="dv"><span class="${s.set ? "strong" : "muted"}">${s.set ? "waiting for a restart" : "clear"}</span>
+      <div class="muted" style="font-size:12px; line-height:1.45; margin-top:2px">${esc(s.detail)}</div>
+      <div class="mono muted" style="font-size:12px; margin-top:2px">${esc(s.where)}</div></span></div>`).join("");
   const action = r.pending
     ? `<div class="row" style="margin-top:10px"><button class="btn danger small" id="btnRebootNow">Restart now…</button>
         <span class="muted" style="font-size:11.5px">Saves nothing for you — close your work first.</span></div>`
@@ -3287,7 +3638,7 @@ $("#btnCmpRun").onclick = async () => {
       </tbody></table></div>
     <div class="table-wrap mt" style="max-height:260px"><table>
       <thead><tr><th>Check</th><th>A</th><th>B</th></tr></thead>
-      <tbody>${r.checks.map(c => `<tr${c.a !== c.b ? ` style="background:rgba(232,179,57,0.04)"` : ""}>
+      <tbody>${r.checks.map(c => `<tr${c.a !== c.b ? ` style="background:var(--warn-bg)"` : ""}>
         <td class="strong">${esc(c.label)}</td><td>${statusPill(c.a)}</td><td>${statusPill(c.b)}</td></tr>`).join("")}</tbody></table></div>
     ${diffSection("Applications", r.apps)}
     ${diffSection("Services (start type)", r.services)}
@@ -3423,7 +3774,7 @@ async function loadCerts() {
   const banner = (r.alert || r.review)
     ? `<div class="dom-flag warn" style="margin-bottom:12px">${ico("bang")}<span>${r.alert} interception and ${r.review} unrecognised root(s) found — review the highlighted entries.</span></div>`
     : `<div class="dom-flag good" style="margin-bottom:12px">${ico("check")}<span>No unexpected root certificates — ${r.total} trusted roots, all from recognised CAs.</span></div>`;
-  $("#certBody").innerHTML = banner + `<div class="table-wrap" style="max-height:calc(100vh - 380px)"><table>
+  $("#certBody").innerHTML = banner + `<div class="table-wrap" style="max-height:max(240px, calc(100vh - 440px))"><table>
     <thead><tr><th></th><th>Subject</th><th>Store</th><th>Expires</th><th>Key</th></tr></thead><tbody>
     ${r.certs.map(c => `<tr>
       <td>${lvl[c.level]}</td>
@@ -3442,7 +3793,7 @@ async function loadListeners() {
   if (!r.ok) { $("#listenBody").innerHTML = `<div class="muted">${esc(r.error)}</div>`; return; }
   $("#cntListeners").textContent = r.flagged ? `${r.flagged}⚠` : r.total;
   const sigBadge = x => x.signed === true ? pill("good", "Signed") : x.signed === false ? pill("warn", "Unsigned") : `<span class="muted" style="font-size:11px">—</span>`;
-  $("#listenBody").innerHTML = `<div class="table-wrap" style="max-height:calc(100vh - 360px)"><table>
+  $("#listenBody").innerHTML = `<div class="table-wrap" style="max-height:max(240px, calc(100vh - 420px))"><table>
     <thead><tr><th></th><th>Address</th><th>Proto</th><th>Service</th><th>Process</th><th>Signature</th></tr></thead><tbody>
     ${r.listeners.map(x => `<tr>
       <td>${x.suspect ? pill("warn", "Check") : x.public ? pill("info", "Public") : `<span class="muted" style="font-size:11px">local</span>`}</td>
@@ -3497,7 +3848,7 @@ async function loadAutoruns() {
   const r = await api.get_autoruns();
   autorunsData = r.entries;
   $("#cntAutoruns").textContent = r.flagged ? `${r.flagged}⚠` : r.entries.length;
-  $("#autorunsBody").innerHTML = `<div class="table-wrap" style="max-height:calc(100vh - 320px)"><table>
+  $("#autorunsBody").innerHTML = `<div class="table-wrap" style="max-height:max(240px, calc(100vh - 380px))"><table>
     <thead><tr><th></th><th>Name</th><th>Category</th><th>Signer</th><th>Path</th><th></th></tr></thead><tbody>
     ${r.entries.map(e => `<tr data-ar="${e.id}">
       <td>${e.suspicion >= 2 ? pill("bad", "Check") : e.suspicion === 1 ? pill("warn", "?") : e.signed ? pill("good", "OK") : pill("unknown", "—")}</td>
@@ -4393,6 +4744,16 @@ $("#btnRestartExplorer").onclick = async () => {
 
 /* ================= in-app changelog ================= */
 const CHANGELOG = [
+  { v: "3.0.0", name: "Triage — a new Benchly", items: [
+    "Benchly has been redesigned from the ground up. It is now light and Windows-native by default, with a dark mode: Appearance (bottom of the left rail) offers Match Windows, Light, Dark and Chevron, and the window's own title bar follows your choice.",
+    "New Home page. It opens with one sentence that says how this PC is doing, then lists what needs attention, worst first. Each row says what is wrong in plain words and has one button that takes you to the right place. Notes and the checks that passed sit underneath, and a side column shows live processor, memory, drive and network readings. Home only reads and navigates; it never changes anything or checks for updates by itself.",
+    "Simpler navigation. The pages are grouped into five sections on a slim rail (Home, Inspect, Protect, Fix and Manage), with each section's pages as tabs across the top. The number keys and Ctrl K work as before, and there is a command field in the header. The old dashboard is now the Live view tab under Home.",
+    "Severity is shown by a shape and a word (Urgent, Look at, Note, Passed), not by colour alone, and colour is kept for severity and for the one main action on a screen.",
+    "Retired: the Precision, Graphite and Frosted Glass looks and the accent and background pickers. If you had one saved, Benchly now matches Windows. The --theme launch flag accepts light, dark or chevron.",
+    "Fixes: typing numbers in the email-headers and scam-check boxes no longer switches page; restarting as administrator from the Toolbox now shows the repair tools straight away; confirmation dialogs appear above the process drawer and What's new; the Recycle and Reveal buttons in the large-files lists now appear when you point at a row; Live view's list of failed checks refreshes with the score.",
+    "Easier to use with a keyboard or screen reader: Appearance opens, closes (Escape) and reads properly, the command palette announces its results, Home announces a new verdict, and Windows contrast themes keep the severity shapes and bars visible.",
+    "Still to come: the other pages keep their existing layout under the new look for now. They will be rebuilt in the same verdict-then-rows style, section by section, in the 3.x releases.",
+  ] },
   { v: "2.16.0", name: "Updates — one check for everything", items: [
     "New Updates page. One button asks every source at once — Windows Update, your installed apps and Benchly itself — and shows the answer on one screen: four tiles for the headline, then a tab for Windows, a tab for apps, and the update history. Results appear as each source lands, so the fast ones don't wait for the slow one.",
     "Apps are checked two ways and merged into one list: the Windows Package Manager (winget) for everything its catalogue recognises, plus Benchly's own check of common apps against each vendor's official source. An app found by both appears once. Update an app from its row, update everything winget can in one go, or open the vendor's official download page — every install asks you first.",
@@ -4734,16 +5095,20 @@ $("#clClose").onclick = () => { $("#changelog-veil").hidden = true; };
 $("#changelog-veil").addEventListener("click", e => { if (e.target.id === "changelog-veil") $("#changelog-veil").hidden = true; });
 
 /* ================= command palette ================= */
-const PAGE_LABELS = { dashboard: "Dashboard", system: "System", storage: "Storage",
+const PAGE_LABELS = { dashboard: "Live view", system: "System", storage: "Storage",
   network: "Network", processes: "Processes", software: "Software", devices: "Devices",
   health: "Health audit", events: "Event log", toolbox: "Toolbox", security: "Security",
   fleet: "Fleet", fixit: "Fix-It", helper: "Helper", cleanup: "Cleanup", workplace: "Workplace",
-  updates: "Updates" };
+  updates: "Updates", home: "Home" };
 const PALETTE_ITEMS = [
-  ...PAGES.map((p, i) => ({
-    cat: "Pages", icon: "chev", label: PAGE_LABELS[p] || p,
-    hint: i === 9 ? "0" : i < 9 ? String(i + 1) : "", run: () => showPage(p),
-  })),
+  // Pages in the order the tabs show them (Home first); the hint is the page's number key.
+  ...$$("#nav .nav-item[data-page]").map(b => b.dataset.page).filter(p => PAGES.includes(p)).map(p => {
+    const i = PAGES.indexOf(p);
+    return {
+      cat: "Pages", icon: "chev", label: PAGE_LABELS[p] || p,
+      hint: i === 9 ? "0" : i < 9 ? String(i + 1) : "", run: () => showPage(p),
+    };
+  }),
   { cat: "Actions", icon: "shield", label: "Check a file on VirusTotal", run: () => { showPage("security"); $("#btnVtBrowse").click(); } },
   { cat: "Actions", icon: "wrench", label: "Scan the local subnet", run: () => { showPage("network"); $(`#lanTabs [data-lan="scan"]`).click(); $("#btnScanStart").click(); } },
   { cat: "Actions", icon: "shield", label: "Look up a domain / website", run: () => { showPage("network"); $("#domHost").focus(); } },
@@ -4832,15 +5197,17 @@ function renderPalette() {
   palSel = Math.min(palSel, Math.max(0, palMatches.length - 1));
   let lastCat = "";
   $("#paletteList").innerHTML = palMatches.map((x, i) => {
-    const cat = x.cat !== lastCat ? `<div class="pal-cat">${x.cat}</div>` : "";
+    const cat = x.cat !== lastCat ? `<div class="pal-cat" role="presentation">${x.cat}</div>` : "";
     lastCat = x.cat;
-    return cat + `<div class="pal-item ${i === palSel ? "sel-item" : ""}" data-i="${i}">
+    return cat + `<div class="pal-item ${i === palSel ? "sel-item" : ""}" role="option" id="pal-${i}" aria-selected="${i === palSel}" data-i="${i}">
       ${ico(x.icon, "ic")}<span>${esc(x.label)}</span>${x.hint ? `<span class="hint">${x.hint}</span>` : ""}</div>`;
   }).join("") || `<div class="empty" style="padding:20px">No matches</div>`;
+  $("#paletteInput").setAttribute("aria-activedescendant", palMatches.length ? `pal-${palSel}` : "");
 }
 $("#paletteInput").addEventListener("input", () => { palSel = 0; renderPalette(); });
 $("#paletteInput").addEventListener("keydown", e => {
   if (e.key === "Escape") { closePalette(); return; }
+  if (e.key === "Tab") { e.preventDefault(); return; }   // the palette is modal: focus stays in it
   if (e.key === "ArrowDown") { e.preventDefault(); palSel = Math.min(palSel + 1, palMatches.length - 1); renderPalette(); }
   if (e.key === "ArrowUp") { e.preventDefault(); palSel = Math.max(palSel - 1, 0); renderPalette(); }
   if (e.key === "Enter" && palMatches[palSel]) { closePalette(); palMatches[palSel].run(); }
@@ -4850,6 +5217,8 @@ $("#paletteList").addEventListener("click", e => {
   if (item) { closePalette(); palMatches[+item.dataset.i].run(); }
 });
 $("#palette-veil").addEventListener("click", e => { if (e.target.id === "palette-veil") closePalette(); });
+// The two visible ways in: the command field in the top bar and "Search" on the rail.
+for (const sel of ["#btnCmd", "#btnPalette"]) $(sel)?.addEventListener("click", openPalette);
 
 /* ================= report ================= */
 $("#btnReport").onclick = async () => {
@@ -4888,7 +5257,12 @@ $("#btnReport").onclick = async () => {
 };
 
 /* ================= go ================= */
-boot();
+// bootReady never rejects: Home (and anything else that needs isAdmin) can simply await it.
+const bootReady = boot().catch(err => { console.error("boot", err); });
 initDriveChips();
+// Start page: the one named in the URL hash ("#page,turbo,theme") if valid, else Home.
+// A hash page other than Home is shown at once, as before. Home waits for boot() so it is
+// loaded once, after isAdmin is known — the static shell is already on screen meanwhile.
 const startPage = location.hash.slice(1).split(",")[0];
-if (startPage && PAGES.includes(startPage)) showPage(startPage);
+if (startPage && startPage !== "home" && PAGES.includes(startPage)) showPage(startPage);
+bootReady.then(() => { if (currentPage === "home") showPage("home"); });

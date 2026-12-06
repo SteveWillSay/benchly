@@ -119,13 +119,14 @@ Intune.
 
 ### What are the different looks, and how do I switch?
 
-There are four, flipped live from the **appearance** button in the title bar (no restart).
-**Precision** is the default — an editorial, instrument-panel design (hairline rules, squared
-corners, cool blue-grey) with a **selectable accent** (Iris, Coral, Amber or Teal). **Graphite**
-is the original flat-dark theme, kept pixel-for-pixel for anyone who preferred it. **Frosted
-Glass** is a translucent "smoked glass" skin over a gradient you can recolour, and **Chevron** is
-a warm amber, all-lowercase theme. Your choice (and accent) is remembered, and you can boot
-straight into one with `--theme graphite` (or `frost` / `chevron`).
+Benchly is light and Windows-native by default, with a **dark mode**. Open **Appearance** at the
+bottom of the left rail and pick **Match Windows** (the default: it follows your Windows light or
+dark setting), **Light**, **Dark** or **Chevron** (warm amber, all-lowercase). The window's title
+bar follows your choice, and the choice is remembered. You can also start in one
+with `--theme light`, `--theme dark` or `--theme chevron`.
+
+The older Precision, Graphite and Frosted Glass looks and the accent picker were retired in v3.0.0;
+if you had one saved, Benchly now matches Windows.
 
 ### I'm not sure what a button does — is there any in-app help?
 

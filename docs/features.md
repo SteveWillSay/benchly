@@ -17,9 +17,27 @@ only ever the things you can actually use. Where a feature below notes that it *
 
 ---
 
-## Dashboard
+## Home
 
-Your first ten-second glance — the stuff you check before you've even sat down properly.
+The page Benchly opens on. One sentence says how this PC is doing; underneath, what needs
+attention is listed worst first.
+
+- **Verdict** — for example "This PC needs attention: 1 urgent problem and 3 things to look at."
+- **Worklist** — each finding from the health audit as a row: a severity (Urgent, Look at, Note or
+  Passed, shown as a shape and a word), what is wrong in plain words, and one button that opens
+  the right page. Home only reads and navigates; it never changes anything.
+- **Notes** — checks that need administrator rights, checks that could not be read, and whether
+  updates have been checked this session (Home never starts that check itself).
+- **Live now / This PC** — processor, memory, drive and network readings, and the PC's basics.
+- **Check again** re-runs the audit.
+
+The pages are grouped into five sections on the left rail — **Home**, **Inspect**, **Protect**,
+**Fix** and **Manage** — with each section's pages as tabs across the top.
+
+## Live view (the dashboard)
+
+The ten-second glance, on the second tab under Home — the stuff you check before you've even sat
+down properly.
 
 - **Live vitals** — CPU, RAM, disk I/O and network, each on a one-second sparkline that
   honestly updates once a second (the loop pauses when the window's hidden, so it doesn't

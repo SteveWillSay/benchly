@@ -54,11 +54,14 @@ Global: `:focus-visible` draws a 2px `--accent` ring everywhere — keep it.
 Themes are pure token overrides keyed off an attribute on `<html>`:
 
 ```css
-html[data-theme="frost"] { --canvas: …; --surface: …; /* same token names, new values */ }
+html[data-theme="dark"] { --canvas: …; --surface: …; /* same token names, new values */ }
 ```
 
-`ui/css/theme-frosted-glass.css` redefines the full token set (plus a few `--ic-*` glass
-extras). To add a theme: copy that file, change the `data-theme` key and the values — never
+As of v3.0.0 ("Triage") `:root` in `ui/css/app.css` is the light theme, `html[data-theme="dark"]`
+overrides it in the same file, and `ui/css/theme-chevron.css` redefines the full token set for
+Chevron. `<html data-theme>` always holds the resolved theme (light, dark or chevron); "Match
+Windows" is resolved in `app.js`. Token values elsewhere in this document that predate v3.0.0 are
+superseded by the ones in `app.css`. To add a theme: copy the Chevron file, change the `data-theme` key and the values — never
 introduce new component CSS in a theme, only token values.
 
 ## Known gaps (audit backlog)

@@ -31,7 +31,7 @@ from backend import (metrics, sysinfo, storage, network, security, software, eve
                      updatecenter)
 
 APP_NAME = "Benchly"
-APP_VERSION = "2.16.0"
+APP_VERSION = "3.0.0"
 
 
 def resource_path(rel: str) -> str:
@@ -539,6 +539,14 @@ class Api:
         return speedtest.run_speedtest()
 
     # --- security hub / VirusTotal ----------------------------------------------------------
+    def sync_chrome(self, theme):
+        """Match the native title bar to the page's resolved theme (allow-listed values only)."""
+        if not isinstance(theme, str) or theme not in _THEME_BG or not getattr(self, "_window", None):
+            return {"ok": False}
+        self._chrome_theme = theme   # re-applied when Windows broadcasts a settings change
+        _style_titlebar(self._window, theme)
+        return {"ok": True}
+
     def get_setting(self, key):
         return settings.get(key)
 
@@ -733,14 +741,43 @@ class Api:
         return report.get_report_job(job_id)
 
 
-def _enable_dark_titlebar(window):
-    """Dark title bar + fully rounded Win11 window corners to match the UI."""
+_THEME_BG = {"light": "#F3F4F6", "dark": "#15181D", "chevron": "#100d0b"}
+
+
+def _resolved_theme():
+    """light | dark | chevron - the theme the page will resolve to, so the native frame matches it.
+
+    Order: a --theme flag, then the saved preference, then (for "auto" and anything unknown)
+    the Windows app mode. Read-only; any failure means light, the design's default.
+    """
+    pref = None
+    if "--theme" in sys.argv:
+        try:
+            pref = sys.argv[sys.argv.index("--theme") + 1]
+        except IndexError:
+            pref = None
+    if pref not in _THEME_BG:
+        saved = settings.get("theme")
+        pref = saved if isinstance(saved, str) and saved in _THEME_BG else None
+    if pref in _THEME_BG:
+        return pref
     try:
-        import webview.platforms.winforms  # noqa: F401  (ensures native window exists)
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                            r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize") as k:
+            return "light" if int(winreg.QueryValueEx(k, "AppsUseLightTheme")[0]) else "dark"
+    except Exception:
+        return "light"
+
+
+def _style_titlebar(window, theme=None):
+    """Title bar that matches the theme (dark for dark and chevron) + rounded Win11 corners."""
+    try:
+        # window.native is None until the form exists; the except below covers an early call
         hwnd = window.native.Handle.ToInt32()
         dwm = ctypes.windll.dwmapi
 
-        dark = ctypes.c_int(1)
+        dark = ctypes.c_int(0 if (theme or _resolved_theme()) == "light" else 1)
         for attr in (20, 19):  # DWMWA_USE_IMMERSIVE_DARK_MODE (20, or 19 pre-20H1)
             if dwm.DwmSetWindowAttribute(hwnd, attr, ctypes.byref(dark), ctypes.sizeof(dark)) == 0:
                 break
@@ -857,13 +894,25 @@ def main():
             pass
     if "--turbo" in sys.argv:        # 20× polling cadence for soak-testing
         hash_parts.append("turbo")
-    if "--theme" in sys.argv:        # e.g. `Benchly.exe --theme frost`
+    # The page's first paint takes its theme from the hash: a `--theme light|dark|chevron`
+    # flag, else the saved explicit choice ("auto" adds nothing; the page follows Windows).
+    flag = None
+    if "--theme" in sys.argv:
         try:
-            hash_parts.append(sys.argv[sys.argv.index("--theme") + 1])
+            flag = sys.argv[sys.argv.index("--theme") + 1]
         except IndexError:
             pass
+    if flag not in _THEME_BG:
+        try:
+            saved = settings.get("theme")
+        except Exception:
+            saved = None
+        flag = saved if isinstance(saved, str) and saved in _THEME_BG else None
+    if flag:
+        hash_parts.append(flag)
     if hash_parts:
         url += "#" + ",".join(hash_parts)
+    theme = _resolved_theme()
     window = webview.create_window(
         title=APP_NAME,
         url=url,
@@ -871,10 +920,28 @@ def main():
         width=1400,
         height=880,
         min_size=(1080, 700),
-        background_color="#0a0e16",
+        background_color=_THEME_BG[theme],
     )
     api._window = window
-    webview.start(_enable_dark_titlebar, window, gui="edgechromium", debug=False)
+    api._chrome_theme = theme
+
+    def _frame_ready():
+        # Runs on the GUI thread once the form exists, before it is shown.
+        _style_titlebar(window, api._chrome_theme)
+        try:
+            # pywebview resets the title bar to Windows' light/dark mode whenever Windows
+            # broadcasts a settings change; put the chosen theme back after it.
+            from Microsoft.Win32 import SystemEvents
+            api._on_pref = lambda _s, _e: _style_titlebar(window, api._chrome_theme)
+            SystemEvents.UserPreferenceChanged += api._on_pref
+        except Exception:
+            pass
+
+    try:
+        window.events.before_show += _frame_ready
+    except Exception:
+        pass
+    webview.start(gui="edgechromium", debug=False)
 
 
 if __name__ == "__main__":

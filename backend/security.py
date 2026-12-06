@@ -87,20 +87,20 @@ def _build_health(refresh: bool):
                     f"Defender definitions are {sig_age} days old.", 8)
             else:
                 add("av_sig", "Antivirus definitions", "good",
-                    "Definitions current." if sig_age is None else f"Definitions updated {sig_age} day(s) ago.", 8)
+                    "Definitions current." if sig_age is None else f"Definitions updated {sig_age} day{'' if sig_age == 1 else 's'} ago.", 8)
         else:
             add("av_sig", "Antivirus definitions", "good",
                 "Security Center reports definitions up to date.", 8)
     elif av_products:
         names = ", ".join(p["name"] for p in av_products)
         add("av_rt", "Real-time antivirus protection", "bad",
-            f"Installed ({names}) but real-time protection is OFF.", 15)
+            f"Installed ({names}) but real-time protection is off.", 15)
     elif defender:
         rt = defender.get("RealTimeProtectionEnabled")
         add("av_rt", "Real-time antivirus protection",
             "good" if rt else "bad",
-            "Microsoft Defender real-time protection is ON." if rt
-            else "Real-time protection is OFF — the machine is unprotected against new files.",
+            "Microsoft Defender real-time protection is on." if rt
+            else "Real-time protection is off — the machine is unprotected against new files.",
             15)
     else:
         add("av_rt", "Real-time antivirus protection", "unknown",
@@ -113,7 +113,7 @@ def _build_health(refresh: bool):
         add("fw", "Windows Firewall (all profiles)",
             "good" if not off else "bad",
             "Domain, Private and Public profiles all enabled." if not off
-            else f"Disabled profile(s): {', '.join(str(x) for x in off)}.",
+            else f"Turned off for: {', '.join(str(x) for x in off)}.",
             12)
     else:
         add("fw", "Windows Firewall", "unknown", "Could not query firewall profiles.", 12)
@@ -127,7 +127,7 @@ def _build_health(refresh: bool):
             add("bitlocker", "BitLocker on system drive",
                 "good" if protected else "warn",
                 "System drive is encrypted and protection is on." if protected
-                else "System drive is NOT BitLocker-protected — data is readable if the disk is removed.",
+                else "System drive is not BitLocker-protected — data is readable if the disk is removed.",
                 10)
         else:
             add("bitlocker", "BitLocker on system drive", "unknown", "No C: volume reported.", 10)
@@ -140,8 +140,8 @@ def _build_health(refresh: bool):
     uac = raw.get("uac")
     add("uac", "User Account Control",
         "good" if uac == 1 else ("bad" if uac == 0 else "unknown"),
-        "UAC is enabled." if uac == 1 else
-        ("UAC is DISABLED — all processes run unprompted at full privilege." if uac == 0
+        "User Account Control is on." if uac == 1 else
+        ("User Account Control is turned off — all processes run unprompted at full privilege." if uac == 0
          else "Could not read UAC policy."),
         6)
 
@@ -176,16 +176,16 @@ def _build_health(refresh: bool):
         add("updates", "Windows updates", "unknown", "No update history found.", 8, "Maintenance")
     elif upd_age <= 45:
         add("updates", "Windows updates", "good",
-            f"Last update ({upd_label}) installed {upd_age} day(s) ago.", 8, "Maintenance")
+            f"Last update ({upd_label}) installed {upd_age} day{'' if upd_age == 1 else 's'} ago.", 8, "Maintenance")
     else:
         add("updates", "Windows updates", "warn",
             f"No updates installed for {upd_age} days (last: {upd_label}).", 8, "Maintenance")
 
     reboot = bool(raw.get("reboot_cbs") or raw.get("reboot_wu") or raw.get("reboot_file"))
-    add("reboot", "Pending reboot",
+    add("reboot", "Pending restart",
         "warn" if reboot else "good",
-        "A reboot is pending (servicing/updates/file renames)." if reboot
-        else "No pending reboot.",
+        "Windows is waiting for a restart to finish installing updates or replacing files." if reboot
+        else "No restart is pending.",
         4, "Maintenance")
 
     # --- Resources -----------------------------------------------------------
@@ -211,7 +211,7 @@ def _build_health(refresh: bool):
     vm = psutil.virtual_memory()
     add("ram", "Memory pressure",
         "good" if vm.percent < 85 else ("warn" if vm.percent < 95 else "bad"),
-        f"RAM at {vm.percent:.0f}% ({_gb(vm.total - vm.available)} of {_gb(vm.total)}).",
+        f"Memory at {vm.percent:.0f}% ({_gb(vm.total - vm.available)} of {_gb(vm.total)}).",
         5, "Resources")
 
     uptime_days = (time.time() - psutil.boot_time()) / 86400

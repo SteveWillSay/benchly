@@ -5,8 +5,6 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <title>Benchly</title>
 <link rel="stylesheet" href="css/app.css">
-<link rel="stylesheet" href="css/theme-graphite.css">
-<link rel="stylesheet" href="css/theme-frosted-glass.css">
 <link rel="stylesheet" href="css/theme-chevron.css">
 </head>
 <body>
@@ -42,96 +40,69 @@
     <symbol id="i-usb" viewBox="0 0 24 24"><circle cx="12" cy="20" r="1.5"/><path d="M12 18.5V4M12 4l-2.5 3.5M12 4l2.5 3.5M12 11l3-2.5V11M12 14l-3-2v-1.5"/></symbol>
     <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v3.5h3.5M12 8v4.5l3 1.5"/></symbol>
     <symbol id="i-bug" viewBox="0 0 24 24"><rect x="8" y="7" width="8" height="12" rx="4"/><path d="M8 11H4M8 15H4M16 11h4M16 15h4M9 7l-1.5-2M15 7l1.5-2M12 19v2"/></symbol>
+    <!-- rail and command-field icons: drawn on a 20px grid -->
+    <symbol id="i-home" viewBox="0 0 20 20"><path d="M3 9l7-6 7 6v8h-5v-5H8v5H3z"/></symbol>
+    <symbol id="i-inspect" viewBox="0 0 20 20"><path d="M2 10h4l2-5 4 10 2-5h4"/></symbol>
+    <symbol id="i-protect" viewBox="0 0 20 20"><path d="M10 2l6 2.5v5c0 4-2.6 6.8-6 8.5-3.4-1.7-6-4.5-6-8.5v-5z"/></symbol>
+    <symbol id="i-fix" viewBox="0 0 20 20"><path d="M16.5 5.5l-3 3-2-2 3-3a4.2 4.2 0 0 0-5.6 5.2L3 14.6V17h2.4l5.9-5.9a4.2 4.2 0 0 0 5.2-5.6z"/></symbol>
+    <symbol id="i-manage" viewBox="0 0 20 20"><path d="M8 3h4v4H8zM3 13h4v4H3zM13 13h4v4h-4zM10 7v3M5 13v-3h10v3"/></symbol>
+    <symbol id="i-search" viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5"/><path d="M12.5 12.5L17 17"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 20 20"><path d="M3 6h8.5M15.5 6H17M3 14h1.5M8.5 14H17"/><circle cx="13.5" cy="6" r="2"/><circle cx="6.5" cy="14" r="2"/></symbol>
   </defs>
 </svg>
 
 <div id="app">
 
-  <!-- ======== sidebar ======== -->
+  <!-- ======== rail: the five sections ======== -->
   <aside id="sidebar">
     <div class="brand">
       <div class="logo">
-        <svg viewBox="0 0 24 24" fill="none" stroke="#0a1f1b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M3 12h4l2.5-7 4 14 2.5-7h5"/>
         </svg>
       </div>
       <h1>Benchly</h1>
     </div>
-    <div class="brand-tag" style="display:none">it looks like you're trying to troubleshoot a pc, need some help?</div>
 
-    <nav id="nav">
-      <button class="nav-item active" data-page="dashboard">
-        <svg class="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="10" rx="2"/><rect x="13" y="3" width="8" height="6" rx="2"/><rect x="13" y="11" width="8" height="10" rx="2"/><rect x="3" y="15" width="8" height="6" rx="2"/></svg>
-        Dashboard <span class="key">1</span>
+    <nav id="rail" aria-label="Sections">
+      <button class="rail-item active" data-group="home" aria-current="page" aria-label="Home" data-tip="Home: what needs attention on this PC, and a live view">
+        <svg class="ic" aria-hidden="true"><use href="#i-home"/></svg><span>Home</span>
       </button>
-      <button class="nav-item" data-page="system">
-        <svg class="ic" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>
-        System <span class="key">2</span>
+      <button class="rail-item" data-group="inspect" aria-label="Inspect" data-tip="Inspect: hardware, storage, network, processes, software and devices">
+        <svg class="ic" aria-hidden="true"><use href="#i-inspect"/></svg><span>Inspect</span>
       </button>
-      <button class="nav-item" data-page="storage">
-        <svg class="ic" viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="8" ry="2.8"/><path d="M4 5.5v6c0 1.5 3.6 2.8 8 2.8s8-1.3 8-2.8v-6"/><path d="M4 11.5v6c0 1.5 3.6 2.8 8 2.8s8-1.3 8-2.8v-6"/></svg>
-        Storage <span class="key">3</span>
+      <button class="rail-item" data-group="protect" aria-label="Protect" data-tip="Protect: security, updates, the health audit and the event log">
+        <svg class="ic" aria-hidden="true"><use href="#i-protect"/></svg><span>Protect</span>
       </button>
-      <button class="nav-item" data-page="network">
-        <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="18" r="1.6"/><path d="M5.5 12.2a9 9 0 0 1 13 0M2.5 8.5a14 14 0 0 1 19 0M8.6 15.4a4.5 4.5 0 0 1 6.8 0"/></svg>
-        Network <span class="key">4</span>
+      <button class="rail-item" data-group="fix" aria-label="Fix" data-tip="Fix: repair tools, guided fixes and cleanup">
+        <svg class="ic" aria-hidden="true"><use href="#i-fix"/></svg><span>Fix</span>
       </button>
-      <button class="nav-item" data-page="processes">
-        <svg class="ic" viewBox="0 0 24 24"><path d="M4 19V5M4 19h16"/><path d="M7 15l3.5-4 3 2.5L18 8"/></svg>
-        Processes <span class="key">5</span>
-      </button>
-      <button class="nav-item" data-page="software">
-        <svg class="ic" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>
-        Software <span class="key">6</span>
-      </button>
-      <button class="nav-item" data-page="devices">
-        <svg class="ic" viewBox="0 0 24 24"><use href="#i-cpu2"/></svg>
-        Devices <span class="key">7</span>
-      </button>
-      <button class="nav-item" data-page="health">
-        <svg class="ic" viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.5-9.4C1 7.5 3.5 4 7 4c2.2 0 3.8 1.2 5 3 1.2-1.8 2.8-3 5-3 3.5 0 6 3.5 4.5 7.6C19.5 16.4 12 21 12 21z"/></svg>
-        Health audit <span class="key">8</span>
-      </button>
-      <button class="nav-item" data-page="events">
-        <svg class="ic" viewBox="0 0 24 24"><path d="M12 9v4M12 16.5v.5"/><path d="M10.3 4.2L2.8 17.5A2 2 0 0 0 4.5 20.5h15a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0z"/></svg>
-        Event log <span class="key">9</span>
-      </button>
-      <button class="nav-item" data-page="toolbox">
-        <svg class="ic" viewBox="0 0 24 24"><use href="#i-wrench"/></svg>
-        Toolbox <span class="key">0</span>
-      </button>
-      <button class="nav-item" data-page="security">
-        <svg class="ic" viewBox="0 0 24 24"><use href="#i-shield"/></svg>
-        Security
-      </button>
-      <button class="nav-item" data-page="updates">
-        <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16.5v-9M8.2 11.2L12 7.5l3.8 3.7"/></svg>
-        Updates <span class="nav-badge" id="navUcBadge" hidden></span>
-      </button>
-      <button class="nav-item" data-page="fixit">
-        <svg class="ic" viewBox="0 0 24 24"><use href="#i-aid"/></svg>
-        Fix-It
-      </button>
-      <button class="nav-item" data-page="helper">
-        <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M4.9 4.9l4.2 4.2M14.9 14.9l4.2 4.2M14.9 9.1l4.2-4.2M9.1 14.9l-4.2 4.2"/></svg>
-        Helper
-      </button>
-      <button class="nav-item" data-page="cleanup">
-        <svg class="ic" viewBox="0 0 24 24"><use href="#i-broom"/></svg>
-        Cleanup
-      </button>
-      <button class="nav-item" data-page="fleet">
-        <svg class="ic" viewBox="0 0 24 24"><use href="#i-fleet"/></svg>
-        Fleet
-      </button>
-      <button class="nav-item" data-page="workplace">
-        <svg class="ic" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M3 12h18"/></svg>
-        Workplace
+      <button class="rail-item" data-group="manage" aria-label="Manage" data-tip="Manage: workplace setup, other PCs and family help">
+        <svg class="ic" aria-hidden="true"><use href="#i-manage"/></svg><span>Manage</span>
       </button>
     </nav>
 
+    <div class="rail-foot">
+      <button class="rail-item" id="btnPalette" aria-label="Search: find or run a command" aria-keyshortcuts="Control+K" data-tip="Find or run a command (Ctrl K)">
+        <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><span>Search</span>
+      </button>
+      <button class="rail-item" id="btnTheme" aria-label="Appearance" aria-controls="appearance-pop" aria-expanded="false" data-tip="Choose how Benchly looks: match Windows, light, dark or Chevron">
+        <svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg><span>Appearance</span>
+      </button>
+      <!-- right after its button, so Tab goes from Appearance straight to the choices (it is position:fixed) -->
+      <div id="appearance-pop" hidden>
+        <div class="pop-title">Appearance</div>
+        <div class="seg" id="themeSeg" role="group" aria-label="Theme" style="width:100%; flex-wrap:wrap; gap:2px">
+          <button data-theme-choice="auto" style="flex:1 1 46%; justify-content:center; min-width:72px">Match Windows</button>
+          <button data-theme-choice="light" style="flex:1 1 46%; justify-content:center; min-width:72px">Light</button>
+          <button data-theme-choice="dark" style="flex:1 1 46%; justify-content:center; min-width:72px">Dark</button>
+          <button data-theme-choice="chevron" style="flex:1 1 46%; justify-content:center; min-width:72px">Chevron</button>
+        </div>
+      </div>
+    </div>
+
     <div class="side-foot">
-      <span id="appVersion">—</span>
+      <button type="button" id="appVersion">—</button>
       <span id="footClock"></span>
     </div>
   </aside>
@@ -139,37 +110,73 @@
   <!-- ======== main ======== -->
   <div id="main">
     <header id="topbar">
-      <div>
+      <div class="tb-id">
         <div class="host" id="tbHost">—</div>
         <div class="sub" id="tbSub"></div>
       </div>
+      <div class="brand-tag" style="display:none">it looks like you're trying to troubleshoot a pc, need some help?</div>
       <div class="spacer"></div>
-      <div class="tb-meta">
-        <div class="meta-item" id="tbBattery" style="display:none">
-          <span class="m-l">Battery</span><span class="m-v" id="tbBatteryVal"></span>
-        </div>
-        <div class="meta-item" title="Time since last boot">
-          <span class="m-l">Uptime</span><span class="m-v" id="tbUptimeVal">—</span>
-        </div>
-        <div class="meta-item" title="Process privilege level">
-          <span class="m-l">Session</span><span class="m-v" id="tbPriv">—</span>
-        </div>
+      <button class="tb-cmd" id="btnCmd" aria-keyshortcuts="Control+K">
+        <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><span>Find or run a command</span><kbd aria-hidden="true">Ctrl K</kbd>
+      </button>
+      <div class="tb-group">
+        <span id="tbBattery" style="display:none">Battery <span id="tbBatteryVal"></span></span>
+        <span class="tb-session" id="tbPriv"></span>
+        <button class="btn" id="btnElevate" style="display:none" title="Restart Benchly as administrator to unlock the BitLocker, TPM and Secure Boot checks">Run as admin</button>
       </div>
-      <button class="btn ghost" id="btnTheme" title="Switch appearance">
-        <svg class="ic"><use href="#i-theme"/></svg>
-      </button>
-      <button class="btn ghost" id="btnElevate" style="display:none" title="Relaunch elevated to unlock SMART, BitLocker, TPM and Secure Boot checks">
-        <svg class="ic"><use href="#i-shield"/></svg>Run as admin
-      </button>
-      <button class="btn primary" id="btnReport" title="Save a standalone HTML + PDF health report">
-        <svg class="ic"><use href="#i-download"/></svg>Export report
-      </button>
+      <div class="tb-group">
+        <button class="btn" id="btnReport" title="Save a standalone HTML + PDF health report">
+          <svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Export report
+        </button>
+      </div>
     </header>
 
-    <div id="content">
+    <!-- ======== page tabs: every page is here; JS shows only the current section's ======== -->
+    <nav id="nav" aria-label="Pages">
+      <button class="nav-item active" data-page="home" data-group="home" aria-current="page">Home</button>
+      <button class="nav-item" data-page="dashboard" data-group="home">Live view</button>
+      <button class="nav-item" data-page="system" data-group="inspect" hidden>System</button>
+      <button class="nav-item" data-page="storage" data-group="inspect" hidden>Storage</button>
+      <button class="nav-item" data-page="network" data-group="inspect" hidden>Network</button>
+      <button class="nav-item" data-page="processes" data-group="inspect" hidden>Processes</button>
+      <button class="nav-item" data-page="software" data-group="inspect" hidden>Software</button>
+      <button class="nav-item" data-page="devices" data-group="inspect" hidden>Devices</button>
+      <button class="nav-item" data-page="security" data-group="protect" hidden>Security</button>
+      <button class="nav-item" data-page="updates" data-group="protect" hidden>Updates <span class="nav-badge" id="navUcBadge" hidden></span></button>
+      <button class="nav-item" data-page="health" data-group="protect" hidden>Health audit</button>
+      <button class="nav-item" data-page="events" data-group="protect" hidden>Event log</button>
+      <button class="nav-item" data-page="toolbox" data-group="fix" hidden>Toolbox</button>
+      <button class="nav-item" data-page="fixit" data-group="fix" hidden>Fix-It</button>
+      <button class="nav-item" data-page="cleanup" data-group="fix" hidden>Cleanup</button>
+      <button class="nav-item" data-page="workplace" data-group="manage" hidden>Workplace</button>
+      <button class="nav-item" data-page="fleet" data-group="manage" hidden>Fleet</button>
+      <button class="nav-item" data-page="helper" data-group="manage" hidden>Helper</button>
+    </nav>
+
+    <main id="content">
+
+      <!-- ==================== HOME ==================== -->
+      <section class="page active" id="page-home">
+        <h1 class="verdict" id="homeVerdict" aria-live="polite">Checking this PC…</h1>
+        <div class="verdict-sub"><span id="homeStamp" role="status"></span><button class="btn" id="btnHomeRecheck">Check again</button></div>
+        <div class="home-cols">
+          <section class="worklist" id="homeList" aria-label="Findings, worst first"><div class="skel-block"><div class="skel" style="width:60%"></div><div class="skel" style="width:85%"></div><div class="skel" style="width:70%"></div></div></section>
+          <aside class="home-side">
+            <h2>Live now</h2>
+            <ul class="live-list">
+              <li class="live-row"><div class="live-top"><span class="live-k">Processor</span><span class="live-v" id="hlCpu">—</span></div><div class="bar"><div class="fill" id="hlCpuBar"></div></div></li>
+              <li class="live-row"><div class="live-top"><span class="live-k">Memory</span><span class="live-v" id="hlRam">—</span></div><div class="bar"><div class="fill" id="hlRamBar"></div></div></li>
+              <li class="live-row"><div class="live-top"><span class="live-k">Drive C:</span><span class="live-v" id="hlDisk">—</span></div><div class="bar"><div class="fill" id="hlDiskBar"></div></div></li>
+              <li class="live-row"><div class="live-top"><span class="live-k">Network</span><span class="live-v" id="hlNet">—</span></div></li>
+            </ul>
+            <h2>This PC</h2>
+            <dl class="facts"><dt>Model</dt><dd id="hfModel">—</dd><dt>Windows</dt><dd id="hfOs">—</dd><dt>Processor</dt><dd id="hfCpu">—</dd><dt>Memory</dt><dd id="hfRam">—</dd><dt>Up for</dt><dd id="tbUptimeVal">—</dd></dl>
+          </aside>
+        </div>
+      </section>
 
       <!-- ==================== DASHBOARD ==================== -->
-      <section class="page active" id="page-dashboard">
+      <section class="page" id="page-dashboard" aria-label="Live view">
         <div id="vitals"></div>
 
         <div class="grid cols-4">
@@ -1236,15 +1243,15 @@
         </div>
       </section>
 
-    </div>
+    </main>
   </div>
 </div>
 
 <div id="changelog-veil" hidden>
   <div id="changelog">
     <div class="cl-head">
-      <div class="logo" style="width:26px; height:26px; border-radius:6px; background:var(--brand-grad); display:grid; place-items:center">
-        <svg viewBox="0 0 24 24" fill="none" stroke="#3a1808" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px"><path d="M3 12h4l2.5-7 4 14 2.5-7h5"/></svg>
+      <div class="logo" style="width:26px; height:26px; border-radius:var(--r1); background:var(--brand-grad); color:var(--on-accent); display:grid; place-items:center">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px" aria-hidden="true"><path d="M3 12h4l2.5-7 4 14 2.5-7h5"/></svg>
       </div>
       <span style="flex:1">What's new in Benchly</span>
       <button class="btn ghost small" id="clClose" aria-label="Close"><svg class="ic sm"><use href="#i-x"/></svg></button>
@@ -1253,41 +1260,12 @@
   </div>
 </div>
 
-<div id="appearance-pop" hidden>
-  <div class="pop-title">Appearance</div>
-  <div class="seg" id="themeSeg" style="width:100%; margin-bottom:4px; flex-wrap:wrap; gap:2px">
-    <button data-theme-choice="precision" style="flex:1 1 46%; justify-content:center; min-width:72px">Precision</button>
-    <button data-theme-choice="graphite" style="flex:1 1 46%; justify-content:center; min-width:72px">Graphite</button>
-    <button data-theme-choice="frost" style="flex:1 1 46%; justify-content:center; min-width:72px">Frosted Glass</button>
-    <button data-theme-choice="chevron" style="flex:1 1 46%; justify-content:center; min-width:72px">Chevron</button>
-  </div>
-  <div id="accentPicker" style="display:none">
-    <div class="pop-label">Accent</div>
-    <div class="seg" id="accentSeg" style="width:100%; flex-wrap:wrap; gap:2px">
-      <button data-accent-choice="iris"  style="flex:1 1 46%; justify-content:center; min-width:64px"><span class="acc-dot" style="background:#5d61f2"></span>Iris</button>
-      <button data-accent-choice="coral" style="flex:1 1 46%; justify-content:center; min-width:64px"><span class="acc-dot" style="background:#ef8354"></span>Coral</button>
-      <button data-accent-choice="amber" style="flex:1 1 46%; justify-content:center; min-width:64px"><span class="acc-dot" style="background:#d99a3c"></span>Amber</button>
-      <button data-accent-choice="teal"  style="flex:1 1 46%; justify-content:center; min-width:64px"><span class="acc-dot" style="background:#2bb6a0"></span>Teal</button>
-    </div>
-  </div>
-  <div id="bgPicker" style="display:none">
-    <div class="pop-label">Background</div>
-    <div class="swatches" id="bgSwatches"></div>
-    <div class="pop-label">Custom gradient</div>
-    <div class="row" style="gap:8px">
-      <input type="color" id="bgC1" class="color-input" value="#6a3df0" title="Top colour">
-      <input type="color" id="bgC2" class="color-input" value="#29184f" title="Bottom colour">
-      <button class="btn small" id="bgApplyCustom" style="flex:1">Apply custom</button>
-    </div>
-  </div>
-</div>
-
-<div id="toasts"></div>
+<div id="toasts" role="status"></div>
 
 <div id="palette-veil">
-  <div id="palette">
-    <input id="paletteInput" placeholder="Search pages and actions…" spellcheck="false" autocomplete="off">
-    <div id="paletteList"></div>
+  <div id="palette" role="dialog" aria-modal="true" aria-label="Find or run a command">
+    <input id="paletteInput" role="combobox" aria-expanded="true" aria-controls="paletteList" aria-autocomplete="list" placeholder="Search pages and actions…" spellcheck="false" autocomplete="off">
+    <div id="paletteList" role="listbox"></div>
   </div>
 </div>
 

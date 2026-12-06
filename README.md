@@ -12,7 +12,7 @@ I'd been lugging around since 2014.
 
 <br>
 
-<img src="assets/screens/dashboard.png" width="820" alt="Benchly dashboard — live vitals, health score and top processes">
+<img src="assets/screens/home.png" width="820" alt="Benchly Home: a one-sentence verdict, then what needs attention, worst first">
 
 </div>
 
@@ -56,7 +56,9 @@ that was gated, and drops you right back on the page you were reading.
 Everything lives on the pages down the left. Tap a number key to jump to one, or hit
 **Ctrl + K** for a command palette that searches every page and action by name.
 
-**Get the lay of the land.** The **Dashboard** is your first ten-second glance — CPU, RAM,
+**Get the lay of the land.** **Home** opens with one sentence that says how this PC is doing, then lists what needs
+attention, worst first, each with one button that takes you to the right place. Its **Live view**
+tab is the ten-second glance — CPU, RAM,
 disk and network graphs that genuinely tick once a second, a per-core grid, a health-score
 ring, and whatever's hogging the machine right now. **System** is the full inventory, down
 to each RAM stick's part number — and, for the overclockers, GPU clocks with the live
@@ -147,7 +149,7 @@ Want the nitty-gritty, page by page? It's all in **[docs/features.md](docs/featu
 </tr>
 <tr>
 <td width="50%"><img src="assets/screens/tweaks.png" alt="Reversible Windows tweaks, each showing the registry key it writes"><br><sub><b>Tweaks</b> — every one reversible, and each shows the exact registry key it writes.</sub></td>
-<td width="50%"><img src="assets/screens/dashboard-frosted-glass.png" alt="The Frosted Glass theme"><br><sub><b>Frosted Glass theme</b> — the same app, in glass. Flip it on live from the title bar.</sub></td>
+<td width="50%"><img src="assets/screens/home-dark.png" alt="Home in dark mode"><br><sub><b>Dark mode</b> — the same app after dark. Match Windows, or pick it under Appearance.</sub></td>
 </tr>
 </table>
 
@@ -201,18 +203,16 @@ anything destructive.
 | **1 – 9** | Jump straight to a page; **0** lands on the Toolbox |
 | **/** | Focus the current page's filter · **Esc** clears it |
 | `--page <name>` | Boot straight onto a page |
-| `--theme frost` | Boot in the Frosted Glass theme |
+| `--theme dark` | Boot in a given look: `light`, `dark` or `chevron` |
 
 Anything you'd otherwise be retyping — serials, MACs, IPs, hashes — is click-to-copy. And
 if you're ever unsure what a button, toggle or page does, just hover it: **every interactive
 piece has a plain-English tooltip** explaining itself before you click.
 
-Four looks, flipped live from the title bar. **Precision** is the default — an editorial,
-instrument-panel design (hairline rules and a strict grid instead of soft cards, squared corners,
-a cool blue-grey palette) with a **pick-your-own accent**: Iris, Coral, Amber or Teal. Prefer the
-classic? **Graphite** is the original flat-dark theme, kept pixel-for-pixel and one click away.
-There's also **Frosted Glass** (glass over a gradient you can recolour) and **Chevron** (warm
-amber, all-lowercase). Click the version number whenever you're curious what's new.
+Benchly is light and Windows-native by default, with a **dark mode**. Open **Appearance** at the
+bottom of the left rail and pick **Match Windows** (the default: it follows your Windows light or
+dark setting), **Light**, **Dark** or **Chevron** (warm amber, all-lowercase). The window's title
+bar follows your choice, and the choice is remembered. Click the version number whenever you're curious what's new.
 
 **It updates itself.** Click the version number (or Ctrl + K → "Check for Benchly updates")
 and, when there's a newer build, Benchly downloads it, checks it against the release's

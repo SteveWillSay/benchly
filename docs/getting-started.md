@@ -17,7 +17,7 @@ Grab a build from the [**Releases**](../../releases/latest) page:
 - **`Benchly-Setup-x.y.z.exe`** — a tidy install with a Start-menu entry and an uninstaller, if
   you'd rather Benchly live on this machine properly.
 
-Double-click and, about a second later, you're looking at the Dashboard. There's no account to
+Double-click and, about a second later, you're looking at Home. There's no account to
 make and nothing to configure first.
 
 > **Windows 10 or 11, 64-bit.** Benchly rides on the WebView2 runtime, which is already present
@@ -26,7 +26,12 @@ make and nothing to configure first.
 
 ## 2. Your first minute on the bench
 
-The **Dashboard** is the ten-second glance: live CPU, RAM, disk and network graphs that tick
+**Home** opens with one sentence that says how this PC is doing, then lists what needs
+attention, worst first, each with one button that takes you to the right place. The
+sections on the left rail (Home, Inspect, Protect, Fix, Manage) hold the rest, with each
+section's pages as tabs across the top.
+
+The **Live view** tab under Home is the ten-second glance: live CPU, RAM, disk and network graphs that tick
 once a second, a per-core grid, a **health-score ring**, and whatever's hogging the machine
 right now. It's the "is anything obviously on fire?" view.
 
@@ -65,7 +70,7 @@ You don't need to learn every page. Here are the common calls and exactly where 
 
 ### "This PC feels slow."
 
-1. **Dashboard** first — is something pegging CPU, RAM or disk right now? The top-processes
+1. **Home → Live view** first — is something pegging CPU, RAM or disk right now? The top-processes
    card names it.
 2. **Toolbox → Performance snapshot** takes a 30-second capture of the worst CPU, memory and
    disk offenders and overall pressure — paste-ready for a ticket.
@@ -160,12 +165,11 @@ written to disk).
 
 ## 5. Make it yours
 
-Click the **appearance** button in the title bar to switch themes live. **Precision** is the
-default — an editorial, instrument-panel look with a **pick-your-own accent** (Iris, Coral, Amber
-or Teal). Prefer the classic flat-dark look? **Graphite** is kept pixel-for-pixel, one click away.
-There's also **Frosted Glass** (a smoked-glass skin over a gradient you can recolour) and
-**Chevron** (warm amber, all-lowercase). Your choice — and accent — sticks. You can also boot
-straight into one with `--theme graphite` (or `frost` / `chevron`) on the command line.
+Benchly is light and Windows-native by default, with a **dark mode**. Open **Appearance** at the
+bottom of the left rail and pick **Match Windows** (the default: it follows your Windows light or
+dark setting), **Light**, **Dark** or **Chevron** (warm amber, all-lowercase). The window's title
+bar follows your choice, and the choice is remembered. You can also start in one
+with `--theme light`, `--theme dark` or `--theme chevron` on the command line.
 
 ## 6. Keeping Benchly current
 
