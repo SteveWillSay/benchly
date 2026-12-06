@@ -53,6 +53,34 @@ anything, then quits, lets a tiny helper swap the new program file in over the o
 relaunches into it — with a progress bar the whole time. It's the same single click whether
 you're on the portable exe or an installed copy; an install under `Program Files` adds one
 UAC prompt so the helper can write there. Nothing is downloaded or changed unless you click.
+The **Updates** page runs the same check as one of its four sources and shows it as a tile.
+
+### Can Benchly install Windows updates for me?
+
+No — on purpose. The **Updates** page tells you exactly what Windows Update has pending (type,
+severity, size, KB article, whether it needs a restart) and then hands over with **Open Windows
+Update**. Windows is the right thing to do the installing: it handles licence terms, restarts,
+active hours and rollback, and on a managed PC it follows your organisation's policy. Apps are
+different — those Benchly *will* update for you, through winget, after you confirm each one (or
+the whole batch).
+
+### Why is the winget source switched off on my work PC?
+
+Because security software on managed machines often blocks winget, and a tool that trips the
+endpoint protection is no help to anyone. When Benchly sees the PC is domain- or Entra-joined,
+or takes its updates from WSUS, the **Apps · winget** source starts off and the page says why.
+Your apps are still checked against the vendors' official sources, which needs no package
+manager. If your organisation allows winget, switch the chip on — Benchly remembers, on that PC.
+
+### The Updates page says my apps are fine, but I know one is out of date.
+
+No tool can check every app. winget only knows the apps in its catalogue, and the
+official-source check covers a curated list of common ones. Anything else — an in-house tool,
+a niche utility, a game launcher's games — updates through its own updater and simply isn't in
+the list. The note under the Apps table tells you how many programs are installed and what each
+source covers, so "up to date" never quietly means "didn't look". And if a source couldn't be
+reached at all, the Apps tile says **Partly checked** or **Couldn't check** rather than "Up to
+date" — press **Check again**.
 
 ### "Check for updates" says there's nothing — but I know there's a newer version.
 

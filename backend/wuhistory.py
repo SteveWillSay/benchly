@@ -47,6 +47,29 @@ _HRESULT = {
     0x80248007: ("Missing licence terms or a damaged WU datastore",
                  "Reset the WU components (Toolbox) and retry."),
     0x80242006: ("Invalid update metadata", "The update info was malformed — a cache reset and rescan usually clears it."),
+    # --- search-time failures (what "Check for updates" runs into) ---
+    0x8024402C: ("Couldn't resolve the update server's name",
+                 "No internet, a DNS problem, or a proxy in the way. Check the connection, then try again."),
+    0x80072EE2: ("The update server didn't answer in time",
+                 "Usually no internet, a captive portal, or a firewall/proxy blocking Windows Update."),
+    0x80072EE7: ("The update server's name couldn't be resolved",
+                 "DNS couldn't find the update server — check the connection or the DNS settings."),
+    0x80072EFD: ("Couldn't connect to the update server",
+                 "The connection was refused or blocked — check the network, proxy or firewall."),
+    0x80072F8F: ("A secure connection to the update server failed",
+                 "Often a wrong system clock or TLS inspection. Check the date/time (Workplace → Posture)."),
+    0x8024002E: ("Windows Update is switched off by policy",
+                 "This PC's administrators have disabled access to Windows Update. Updates arrive through your organisation instead."),
+    0x8024001E: ("The Windows Update service stopped mid-search",
+                 "The service was shutting down or restarted. Try again in a moment."),
+    0x80240016: ("Windows is busy with another update",
+                 "An install is already in progress, or a restart is pending. Let it finish (or restart), then check again."),
+    0x80070422: ("The Windows Update service is disabled",
+                 "The wuauserv service can't start. Re-enable it (Services), or see History & health."),
+    0x80244022: ("The update server is temporarily unavailable (503)",
+                 "The server is overloaded or down for maintenance. Try again later."),
+    0x8024500C: ("Windows Update is blocked by policy",
+                 "A policy is preventing this PC from reaching the update service."),
 }
 
 _RESULT = {0: "Not started", 1: "In progress", 2: "Succeeded",
@@ -84,6 +107,15 @@ def _decode_hresult(h):
                   "Search this code on Microsoft's site; a WU cache reset (Toolbox) clears many transient ones."}
 
 
+def decode_hresult(h):
+    """Public form of the decoder: (hex string, {meaning, advice}) — or (None, None).
+    Accepts the signed int32 PowerShell reports, or anything int() can read."""
+    try:
+        return _decode_hresult(None if h is None else int(h))
+    except (TypeError, ValueError):
+        return None, None
+
+
 def wu_history(limit=40):
     """Recent update history with decoded results, newest first."""
     cmd = (
@@ -92,7 +124,7 @@ def wu_history(limit=40):
         "$count = [Math]::Min($searcher.GetTotalHistoryCount(), %d); "
         "if ($count -le 0) { '[]' } else { "
         "$searcher.QueryHistory(0, $count) | ForEach-Object { [pscustomobject]@{ "
-        "Title=$_.Title; Date=$_.Date.ToString('yyyy-MM-dd HH:mm'); "
+        "Title=$_.Title; Date=$_.Date.ToString('yyyy-MM-dd HH:mm', [Globalization.CultureInfo]::InvariantCulture); "
         "Operation=[int]$_.Operation; ResultCode=[int]$_.ResultCode; "
         "HResult=[int]$_.HResult } } }"
     ) % int(limit)
@@ -125,8 +157,8 @@ def wu_health():
     cmd = (
         "$o = [ordered]@{}; "
         "try { $au = (New-Object -ComObject Microsoft.Update.AutoUpdate).Results; "
-        "$o.last_search = if ($au.LastSearchSuccessDate) { $au.LastSearchSuccessDate.ToString('yyyy-MM-dd HH:mm') } else { $null }; "
-        "$o.last_install = if ($au.LastInstallationSuccessDate) { $au.LastInstallationSuccessDate.ToString('yyyy-MM-dd HH:mm') } else { $null } } "
+        "$o.last_search = if ($au.LastSearchSuccessDate) { $au.LastSearchSuccessDate.ToString('yyyy-MM-dd HH:mm', [Globalization.CultureInfo]::InvariantCulture) } else { $null }; "
+        "$o.last_install = if ($au.LastInstallationSuccessDate) { $au.LastInstallationSuccessDate.ToString('yyyy-MM-dd HH:mm', [Globalization.CultureInfo]::InvariantCulture) } else { $null } } "
         "catch { $o.last_search = $null; $o.last_install = $null }; "
         f"$o.services = Get-Service -Name @('{svc_filter}') -ErrorAction SilentlyContinue | "
         "Select-Object Name,Status,StartType; $o"

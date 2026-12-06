@@ -157,7 +157,9 @@ body:not(.elevated) .admin-only { display: none !important; }
   -webkit-text-fill-color: transparent; color: transparent;
 }
 
-#nav { display: flex; flex-direction: column; gap: 1px; flex: 1; }
+/* min-height + scroll: at the smallest window the list scrolls instead of pushing the footer off-screen */
+#nav { display: flex; flex-direction: column; gap: 1px; flex: 1; min-height: 0; overflow-y: auto; }
+.nav-item { flex: none; }
 
 .nav-item {
   display: flex; align-items: center; gap: 10px;
@@ -478,7 +480,10 @@ tbody tr:hover .row-action, .row-action:focus-visible { opacity: 1; }
   width: 420px; background: var(--overlay); border: 1px solid var(--border-2);
   border-radius: var(--r2); padding: 20px; box-shadow: var(--shadow-overlay);
   animation: pageIn 120ms ease-out;
+  max-height: calc(100vh - 48px); overflow-y: auto;
 }
+/* a long list (e.g. every app in an Update all) scrolls inside the box, so the buttons stay in reach */
+#modalDetails { max-height: 38vh; overflow-y: auto; }
 .modal h4 { font-family: var(--font-display); font-size: 15px; font-weight: 600; margin-bottom: 8px; }
 .modal p { color: var(--text-2); font-size: 12.5px; line-height: 1.5; margin-bottom: 18px; }
 .modal .actions { display: flex; justify-content: flex-end; gap: 8px; }
@@ -752,6 +757,94 @@ tbody tr:hover .row-action, .row-action:focus-visible { opacity: 1; }
 .type-row { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
 .type-row .ext { width: 72px; flex: none; font-size: 12px; }
 .type-row .meta { width: 130px; flex: none; text-align: right; font-size: 11px; color: var(--text-2); }
+
+/* ============ Updates page ============ */
+/* a count on the nav item once a check has found something */
+.nav-item .nav-badge {
+  margin-left: auto; min-width: 18px; height: 16px; padding: 0 5px;
+  display: inline-grid; place-items: center;
+  font-family: var(--mono); font-size: 10.5px; font-weight: 600; line-height: 1;
+  color: var(--warn); background: var(--warn-bg); border-radius: var(--r1);
+  font-variant-numeric: tabular-nums;
+}
+.nav-item .nav-badge[hidden] { display: none; }
+
+/* which sources the check uses — toggle chips */
+.uc-sources { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.uc-sources .lbl {
+  font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em;
+  color: var(--text-3); margin-right: 4px;
+}
+.uc-src {
+  display: inline-flex; align-items: center; gap: 7px;
+  font: inherit; font-size: 12px; color: var(--text-3);
+  background: transparent; border: 1px solid var(--border-1); border-radius: var(--r1);
+  padding: 4px 10px; cursor: pointer;
+  transition: background 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out;
+}
+.uc-src::before {
+  content: ""; width: 7px; height: 7px; flex: none;
+  border: 1px solid var(--border-3); border-radius: 1px;
+}
+.uc-src:hover { color: var(--text-1); border-color: var(--border-3); }
+.uc-src.on { color: var(--text-1); background: var(--raised); border-color: var(--border-2); }
+.uc-src.on::before { background: var(--accent); border-color: var(--accent); }
+.uc-src:disabled { opacity: 0.45; cursor: default; }
+.uc-note { font-size: 11.5px; color: var(--text-3); }
+.uc-note .spin { width: 11px; height: 11px; }
+
+/* the four headline tiles — each a button into its detail */
+.uc-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 12px 0 16px; }
+@media (max-width: 1280px) { .uc-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.uc-tile {
+  display: flex; flex-direction: column; gap: 4px; min-height: 94px;
+  font: inherit; color: inherit; text-align: left; cursor: pointer;
+  background: var(--surface); border: 1px solid var(--border-1);
+  border-left: 2px solid var(--border-3); border-radius: var(--r2);
+  padding: 13px 15px 12px;
+  transition: background 120ms ease-out, border-color 120ms ease-out;
+}
+.uc-tile:hover { background: var(--overlay); border-color: var(--border-2); }
+.uc-tile .t-l {
+  font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em;
+  color: var(--text-2);
+}
+.uc-tile .t-v {
+  display: flex; align-items: center; gap: 9px;
+  font-family: var(--font-display); font-size: 24px; font-weight: 600;
+  letter-spacing: -0.01em; line-height: 1.2; font-variant-numeric: tabular-nums;
+}
+.uc-tile .t-v > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.uc-tile .t-m {
+  font-size: 12px; color: var(--text-3); line-height: 1.35;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.uc-tile.idle .t-v, .uc-tile.busy .t-v { color: var(--text-2); }
+.uc-tile.busy .t-v { font-size: 17px; }
+.uc-tile.ok   { border-left-color: var(--ok); }    .uc-tile.ok .t-v   { color: var(--ok); }
+.uc-tile.warn { border-left-color: var(--warn); }  .uc-tile.warn .t-v { color: var(--warn); }
+.uc-tile.crit { border-left-color: var(--crit); }  .uc-tile.crit .t-v { color: var(--crit); }
+.uc-tile.busy { border-left-color: var(--accent); }
+
+/* result tables — two-line rows, and the page (not the table) scrolls */
+.uc-wrap { max-height: none; }
+.uc-table tbody td { height: auto; padding: 9px 12px; }
+.uc-sub {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin-top: 3px; font-size: 11px; color: var(--text-3);
+}
+.uc-kb {
+  font: inherit; font-family: var(--mono); font-size: 10.5px; line-height: 16px;
+  color: var(--accent-text); background: var(--accent-bg);
+  border: none; border-radius: var(--r1); padding: 0 6px; cursor: pointer;
+}
+.uc-kb:hover { text-decoration: underline; }
+.uc-tag {
+  display: inline-block; font-family: var(--mono); font-size: 10.5px; line-height: 16px;
+  color: var(--text-2); border: 1px solid var(--border-2); border-radius: var(--r1); padding: 0 5px;
+}
+.uc-context { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 12px; color: var(--text-3); margin-bottom: 10px; }
+.uc-context b { color: var(--text-2); font-weight: 500; margin-left: 4px; }
 
 /* ============ accessibility: honour the OS "reduce motion" setting ============ */
 /* Maps to Windows 10/11 Settings → Accessibility → Visual effects → Animation effects.

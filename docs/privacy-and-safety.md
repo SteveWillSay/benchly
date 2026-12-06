@@ -25,12 +25,17 @@ then it's the bare minimum, and it's named up front.
 | **Speed test** | Some transfer to and from speed.cloudflare.com | — |
 | **Fleet remote snapshot** | A WinRM connection to the host **you name**, using credentials **you type** | Those credentials are passed through the environment for that one call and **never written to disk**. |
 | **Time sync check** (Workplace) | One NTP query to time.windows.com to measure the clock offset | Just a time sample — no identity, nothing about you. Only runs when you open the time check or resync. |
-| **Software update check** (Toolbox) | For each of your installed apps that's in Benchly's curated list, an HTTPS request to **that app's own official source** (the vendor's version endpoint, or the project's GitHub Releases API) asking only "what's the latest version?" | No list of your software is sent anywhere, and no third-party aggregator is involved — each request goes straight to the one vendor and carries nothing about you. It reads versions only; it never downloads or installs. Opening a download is a separate click that just opens the vendor's official page in your browser. |
-| **Check for updates** | A request to the GitHub Releases API for the configured repo | Just the version tag is read. Nothing downloads until you click **Download & install**. |
+| **Updates → Windows Update** source | Benchly asks **Windows' own update service** to search, and Windows contacts the update server this PC is configured for (Microsoft Update, or your organisation's WSUS) — the same request **Settings → Windows Update → Check for updates** makes | Benchly doesn't talk to the update server itself, never changes which server is used, and doesn't download or install the updates. |
+| **Updates → Apps · winget** source | Benchly runs Microsoft's **Windows Package Manager** (`winget upgrade`), which contacts its own package sources to compare versions. What winget sends is winget's own behaviour, the same as running it yourself | Benchly adds nothing to that request and sends your app list nowhere itself. This source is **off by default on managed PCs**, and you can switch it off anywhere. |
+| **Updates → Apps · official sources** source | For each of your installed apps that's in Benchly's curated list, an HTTPS request to **that app's own official source** (the vendor's version endpoint, or the project's GitHub Releases API) asking only "what's the latest version?" | No list of your software is sent anywhere, and no third-party aggregator is involved — each request goes straight to the one vendor and carries nothing about you. It reads versions only; it never downloads or installs. Opening a download is a separate click that just opens the vendor's official page in your browser. |
+| **Updates → Benchly** source, and **Check for updates** | A request to the GitHub Releases API for the configured repo | Just the version tag is read. Nothing downloads until you click **Download & install**. |
 | **Download & install update** | Downloads the new Benchly build from the GitHub release you're updating to | The download is verified against the release's published **SHA-256** before it's ever run. It only fetches Benchly's own signed-by-checksum exe — nothing else. |
 
 If you add a VirusTotal API key, it's stored **encrypted at rest** with Windows DPAPI (tied
 to your user profile), never as plaintext.
+
+The **Updates** page never checks on its own: all four of its sources wait for you to press
+**Check for updates**, and each can be switched off with the chips under the page title.
 
 And there's no telemetry. Benchly doesn't report usage, errors, or anything else back to me.
 
@@ -48,6 +53,10 @@ the change spelled out before you make it.**
   default, so you can walk them back.
 - **Cleanup won't wander.** It refuses to follow reparse points and directory junctions, so it
   can't slip out of a temp folder and delete whatever a symlink was pointing at.
+- **App updates** (Updates) install through winget, one app or all of them, and only after a
+  confirmation that names the app and the version it's moving to. Benchly will only update an
+  app winget itself has just listed as having an update — and it doesn't install *Windows*
+  updates at all; that button opens Windows Update in Settings.
 - **Security hardening** (the hardening scorecard and Attack Surface Reduction rules) makes
   real changes — but every fix is reversible, names what it sets, and the ASR rules can be put
   in **Audit** (log-only) before you ever switch them to **Block**.

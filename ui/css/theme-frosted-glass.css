@@ -120,6 +120,7 @@ html[data-theme="frost"] .nav-item[data-page="processes"] .ic { background: line
 html[data-theme="frost"] .nav-item[data-page="software"]  .ic { background: linear-gradient(160deg, #7d7bff, #5e5ce6); }
 html[data-theme="frost"] .nav-item[data-page="devices"]   .ic { background: linear-gradient(160deg, #ff6fa5, #ff2d78); }
 html[data-theme="frost"] .nav-item[data-page="security"]  .ic { background: linear-gradient(160deg, #46d97f, #1aa64b); }
+html[data-theme="frost"] .nav-item[data-page="updates"]   .ic { background: linear-gradient(160deg, #48cfc6, #0f9aa3); }
 html[data-theme="frost"] .nav-item[data-page="health"]    .ic { background: linear-gradient(160deg, #ff6b61, #ff3b30); }
 html[data-theme="frost"] .nav-item[data-page="events"]    .ic { background: linear-gradient(160deg, #ffcf3a, #ffb000); }
 html[data-theme="frost"] .nav-item[data-page="toolbox"]   .ic { background: linear-gradient(160deg, #7aa7c7, #4a7a9e); }

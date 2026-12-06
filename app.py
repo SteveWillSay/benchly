@@ -13,7 +13,7 @@ import threading
 import webview
 
 from backend import (metrics, sysinfo, storage, network, security, software, events, report,
-                     repair, devices, schedtasks, crashes, baseline, updates, browser_ext,
+                     repair, devices, schedtasks, crashes, baseline, browser_ext,
                      speedtest, settings, vt, netscan, temps, drivers, memdiag, batterytrend,
                      remote, fleet, diag, restore, autoruns, threats, runbooks, debloat,
                      reliability, cleanup, usbhistory, backupaudit, tweaks, domain,
@@ -27,10 +27,11 @@ from backend import (metrics, sysinfo, storage, network, security, software, eve
                      firewall, credentials,
                      envaudit, runtimes, audio,
                      errdecode, profiles, filehash, hosts, minidump,
-                     policies, corpagents, corpnet, appupdates, appxremnants)
+                     policies, corpagents, corpnet, appxremnants,
+                     updatecenter)
 
 APP_NAME = "Benchly"
-APP_VERSION = "2.15.2"
+APP_VERSION = "2.16.0"
 
 
 def resource_path(rel: str) -> str:
@@ -170,13 +171,32 @@ class Api:
     def scan_wifi(self):
         return wifi.scan_wifi()
 
+    # --- update center: Windows + apps + Benchly in one check (read-only) --------
+    def updates_prefs(self):
+        return updatecenter.prefs()
+
+    def updates_set_source(self, name, enabled):
+        return updatecenter.set_source(name, bool(enabled))
+
+    def updates_start_check(self, sources=None):
+        return updatecenter.start_check(sources, APP_VERSION)
+
+    def updates_get_check(self, job_id):
+        return updatecenter.get_check(job_id)
+
+    def open_store_updates(self):
+        """Open the Microsoft Store's own Downloads & updates page. Takes no input —
+        the URI is fixed, so the bridge can't be used to launch anything else."""
+        try:
+            os.startfile("ms-windows-store://downloadsandupdates")
+            return {"ok": True}
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
+
     # --- app updates (winget) ---------------------------------------------------
-    def winget_available(self):
-        return {"ok": True, "available": winget.available()}
-
-    def list_app_updates(self):
-        return winget.list_updates()
-
+    # Listing and checking go through the Updates page's one job (updatecenter), which
+    # is where the per-source switches are enforced — so there is deliberately no
+    # separate "list" or "check" entry point on the bridge any more.
     def update_app(self, pkg_id):
         return winget.update_one(pkg_id)
 
@@ -185,13 +205,6 @@ class Api:
 
     def get_update_all_job(self, job_id, offset=0):
         return winget.get_update_all_job(job_id, offset)
-
-    # --- software version check (no winget; official sources) -------------------
-    def start_version_check(self):
-        return appupdates.start_check()
-
-    def get_version_check(self, job_id):
-        return appupdates.get_check(job_id)
 
     # --- phishing & trust triage ------------------------------------------------
     def audit_certs(self):
@@ -510,9 +523,6 @@ class Api:
 
     def get_extensions(self):
         return browser_ext.get_extensions()
-
-    def get_pending_updates(self):
-        return updates.get_pending_updates()
 
     # --- baseline ------------------------------------------------------------------------
     def save_baseline(self):

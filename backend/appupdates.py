@@ -24,9 +24,6 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from . import software
-from .jobs import JobStore
-
-_jobs = JobStore()
 
 # Cache fetched "latest" versions for the session so a re-check (or a second app
 # from the same source) doesn't re-hit the network or burn GitHub's rate limit.
@@ -211,7 +208,9 @@ def _row(entry, app, latest, err):
     else:
         status, note = "current", ""
     return {
+        "id": entry["id"],
         "name": entry["label"],
+        "display": app.get("name") or "",      # the exact installed DisplayName that matched
         "publisher": app.get("publisher") or "",
         "installed": cur,
         "latest": latest or "",
@@ -249,19 +248,12 @@ def _run_check(job):
     job["results"] = results
 
 
-def start_check():
-    job_id = _jobs.start(_run_check, results=None, total=0, checked=0)
-    if job_id is None:
-        return {"ok": False, "error": "A version check is already running."}
-    return {"ok": True, "job": job_id, "catalog": len(CATALOG)}
+def check_now(job=None):
+    """Run the check on the calling thread and return the rows. `job` (optional
+    dict) receives live `total` / `checked` progress — the Updates page passes its
+    own so one combined check can report this source's progress."""
+    job = job if job is not None else {}
+    _run_check(job)
+    return job.get("results") or []
 
 
-def get_check(job_id):
-    job = _jobs.get(job_id)
-    if not job:
-        return {"ok": False, "error": "No such job."}
-    out = {"ok": True, "done": job["done"], "total": job.get("total", 0),
-           "checked": job.get("checked", 0), "results": job.get("results")}
-    if job["done"] and job.get("results") is not None:
-        out["updates"] = sum(1 for r in job["results"] if r["status"] == "update")
-    return out

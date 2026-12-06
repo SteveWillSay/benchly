@@ -130,6 +130,17 @@ def _update_management():
     return info
 
 
+def update_management():
+    """How Windows Update is governed on this PC (unmanaged / WSUS / Update for
+    Business). Read-only; never raises — the Updates page shows it as context."""
+    try:
+        return _update_management()
+    except Exception:
+        return {"mode": "Default (Microsoft Update, unmanaged)", "wsus": None,
+                "defer_feature": None, "defer_quality": None,
+                "target_version": None, "au_option": None}
+
+
 def _winhttp_proxy():
     """Parse `netsh winhttp show proxy` → human-readable system proxy string."""
     out = run_ps("netsh winhttp show proxy", timeout=15) or ""

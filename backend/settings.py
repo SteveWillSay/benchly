@@ -54,9 +54,10 @@ def load() -> dict:
     """Raw on-disk data (secret values stay in their encrypted form)."""
     try:
         with open(_PATH, encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, json.JSONDecodeError):
+            data = json.load(f)
+    except (OSError, ValueError):   # missing, unreadable, not JSON, or not UTF-8
         return {}
+    return data if isinstance(data, dict) else {}
 
 
 def get(key: str, default=None):

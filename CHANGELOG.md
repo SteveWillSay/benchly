@@ -4,6 +4,88 @@ Every release of Benchly, newest first. Dates are when each build was cut.
 Versioning is semantic-ish: minor versions add features, patch versions fix and polish.
 The same notes show up in the app — click the version number in the corner for "What's new".
 
+## [2.16.0] — 2026-12-06
+
+The "one check for everything" release — a dedicated **Updates** page.
+
+### Added
+- **Updates page.** One button — **Check for updates** — asks every source at once and shows the
+  answer on one screen: a plain-English verdict, four tiles (Windows, Apps, Benchly, Restart) and
+  a tab for the detail behind each. Sources run side by side and each result appears as it lands,
+  so the fast ones don't wait for Windows Update. A badge on the left rail carries the total.
+  - **Windows.** Pending updates from the Windows Update Agent, each with its type (security,
+    critical, definitions, driver, feature, rollup…), MSRC severity, size, **KB article link**,
+    release date, download state and whether it needs a restart. Optional updates are tagged and
+    counted separately so they don't read as a problem. The search uses whichever server the PC is
+    configured for, so a **WSUS-managed** machine reports what's been approved for it — and the page
+    says who manages updates. A failed search is now explained (the HRESULT is decoded, with what
+    to try) instead of a bare "search failed". Installing stays with Windows: **Open Windows
+    Update** hands over to Settings.
+  - **Apps.** winget and Benchly's winget-free **official-source** check, merged into one list —
+    an app both know about appears once, tagged with who found it. **Update** one app, **Update
+    all via winget** with live output, or open the vendor's **official download page**. Every
+    install asks first. A coverage note says how many programs are installed and what each source
+    can see, so "up to date" never quietly means "didn't look".
+  - **Straight about gaps.** If one app source fails, or an app's latest version can't be fetched
+    (a vendor site down, a rate limit), the Apps tile reads **Partly checked** and the verdict
+    names what's missing; if no app source answers it reads **Couldn't check**. "Up to date" is
+    only shown when everything that was asked actually answered. Counts drop as you update apps
+    from the page, without needing a re-check.
+  - **Benchly.** The self-update check, as a tile.
+  - **History & health.** Pending-restart state, the decoded Windows Update history and the health
+    of the update services (the Toolbox's Update doctor, where you'd look for it).
+- **Per-source switches, remembered per PC.** Chips under the page title choose which of the four
+  sources a check uses. Benchly's settings roam with your Windows profile, so each choice is
+  stored against the machine it was made on and never follows you to another PC.
+- **Managed-PC default.** On a domain- or Entra-joined PC, or one pointed at WSUS, the **winget**
+  source starts **off** (and the page says why) — endpoint protection on managed machines often
+  blocks it. The official-source check still runs. Switch winget on if your organisation allows.
+
+### Changed
+- **One place to look.** The Software page's **Pending updates** and **App updates** tabs and the
+  Toolbox's **Software updates (no winget)** card moved into the Updates page. The Toolbox keeps
+  **Pending restart** and the **Update doctor**. Command palette: "Check for updates (Windows +
+  apps)", "Update my apps", "Windows Update history & health".
+- **Nothing is checked until you ask.** Every source is a network lookup, so none of them runs on
+  page load.
+
+### Fixed
+- **A winget failure is no longer reported as "no updates".** If `winget upgrade` can't list
+  packages — blocked by Group Policy, sources unreachable, the client broken — the page now shows
+  winget's own reason instead of an empty, reassuring list.
+- **winget's list is read correctly in any display language.** The table is parsed by its shape
+  (the header row above the dashed rule) rather than by English column titles, and wide (CJK)
+  characters are measured as the two columns they occupy, so names no longer bleed into ids.
+- **winget's "restart first" result is no longer shown as success.** "Restart required *before*
+  this can install" now reads as not installed; only "installed, restart to finish" counts.
+- **Update dates no longer depend on the Windows display language or calendar** — they're always
+  written `yyyy-MM-dd`.
+- The sidebar scrolls instead of pushing its footer off-screen at the smallest window size, and a
+  long confirmation list scrolls inside the dialog so its buttons stay in reach.
+
+### Security
+- **winget is no longer resolved from the search path when Benchly runs elevated.** The elevated
+  app now locates `winget.exe` through the machine-wide package repository in `HKLM` (which only
+  administrators can write) instead of `PATH`, so a binary a standard-user process planted earlier
+  on the path can't be run with admin rights. Standard-user sessions fall back to `PATH` only when
+  the registry lookup finds nothing.
+- **The bridge now validates app updates itself.** `update_app` accepts only a well-formed winget
+  package id (so nothing that looks like an option, such as `--all`), only one that winget's own
+  most recent scan listed as updatable, and only one install at a time. The page was already the
+  only caller; this is defence in depth.
+- **The Windows Update search is a constant script** — no value from the page or the machine is
+  interpolated into PowerShell — and KB numbers are digits-only before they're turned into a link.
+- **Source switches are enforced in the backend, not just the page.** A check never runs a source
+  that's switched off, whatever the caller asks for; and a "winget on" choice made while a PC was
+  unmanaged stops applying if that PC is later joined to a domain, Entra or WSUS.
+- **Smaller bridge.** The separate "list app updates", "pending Windows updates" and "version
+  check" entry points the old tabs used are gone; the Updates page's single job is the only way
+  to start a check.
+
+### Notes
+- Benchly still doesn't install Windows updates itself; that's deliberate.
+- Authenticode signing of releases (issue #3) remains an open follow-up.
+
 ## [2.15.2] — 2026-08-21
 
 ### Fixed

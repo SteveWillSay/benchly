@@ -90,8 +90,16 @@ junk, hunts down big and duplicate files, debloats the preinstalled cruft, finds
 **remnants old Store/UWP apps leave behind** (orphaned per-user data folders and broken
 package registrations Windows still lists), repairs the cosmetic Windows breakages (blank
 icons, dead Store, broken Start search), and gives you a shelf of documented, reversible
-**Windows tweaks**. **Software** will even update your installed apps — via winget, or via a
-**winget-free check** against each vendor's official source for locked-down machines.
+**Windows tweaks**.
+
+**Keep it all current.** The **Updates** page answers "is this machine up to date?" with one
+button. It asks **Windows Update** what's pending (through Windows' own update service, so a
+WSUS-managed PC only reports what's been approved for it), finds newer versions of your
+**installed apps** two ways — winget, plus a check against each vendor's own official source
+that still works on locked-down machines where winget is blocked — and looks for a newer
+**Benchly** while it's there. One verdict, four tiles, and you choose which sources it uses.
+Nothing is checked until you press the button, every install asks first, and Windows still
+installs its own updates.
 
 **Look after the not-so-technical.** The **Helper** page is for when you're the family's IT
 person: big friendly buttons that text you a plain-English health summary, calm a noisy PC
@@ -144,7 +152,7 @@ Want the nitty-gritty, page by page? It's all in **[docs/features.md](docs/featu
 </table>
 
 <details>
-<summary><b>A few more screenshots</b> — system, storage, health, events, processes, app updates, toolbox</summary>
+<summary><b>A few more screenshots</b> — system, storage, health, events, processes, updates, toolbox</summary>
 
 <table>
 <tr>
@@ -157,7 +165,7 @@ Want the nitty-gritty, page by page? It's all in **[docs/features.md](docs/featu
 </tr>
 <tr>
 <td width="50%"><img src="assets/screens/processes.png" alt="Live process table"><br><sub><b>Processes</b> — a live, sortable table; click a row for a Process-Explorer-style drawer.</sub></td>
-<td width="50%"><img src="assets/screens/app-updates.png" alt="App updates via winget"><br><sub><b>App updates</b> — newer versions of your installed apps, updated through winget.</sub></td>
+<td width="50%"><img src="assets/screens/updates.png" alt="The Updates page: Windows, apps and Benchly checked in one go"><br><sub><b>Updates</b> — Windows, your installed apps and Benchly itself, checked with one button.</sub></td>
 </tr>
 <tr>
 <td width="50%"><img src="assets/screens/toolbox.png" alt="Toolbox repair tools"><br><sub><b>Toolbox</b> — streamed repair tools, a config baseline, and that perf snapshot.</sub></td>

@@ -104,6 +104,10 @@
         <svg class="ic" viewBox="0 0 24 24"><use href="#i-shield"/></svg>
         Security
       </button>
+      <button class="nav-item" data-page="updates">
+        <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16.5v-9M8.2 11.2L12 7.5l3.8 3.7"/></svg>
+        Updates <span class="nav-badge" id="navUcBadge" hidden></span>
+      </button>
       <button class="nav-item" data-page="fixit">
         <svg class="ic" viewBox="0 0 24 24"><use href="#i-aid"/></svg>
         Fix-It
@@ -505,10 +509,31 @@
           <button class="tab" data-sw="hotfixes">Hotfixes <span class="count" id="cntHotfixes"></span></button>
           <button class="tab" data-sw="tasks">Scheduled tasks <span class="count" id="cntTasks"></span></button>
           <button class="tab" data-sw="extensions">Browser extensions <span class="count" id="cntExtensions"></span></button>
-          <button class="tab" data-sw="updates">Pending updates <span class="count" id="cntUpdates"></span></button>
-          <button class="tab" data-sw="appupdates">App updates <span class="count" id="cntAppUpdates"></span></button>
         </div>
         <div id="swBody"><div class="card"><div class="skel-block"><div class="skel"></div><div class="skel" style="width:80%"></div></div></div></div>
+      </section>
+
+      <!-- ==================== UPDATES ==================== -->
+      <section class="page" id="page-updates">
+        <div class="page-head">
+          <div><h2>Updates</h2><div class="desc">Windows, your installed apps and Benchly itself — one check across every source</div></div>
+          <div class="spacer"></div>
+          <span class="muted" id="ucStamp" style="font-size:12px"></span>
+          <button class="btn primary" id="btnUcCheck" data-tip="Checks every source that's switched on below. Read-only — nothing is downloaded or installed until you choose to."><svg class="ic"><use href="#i-refresh"/></svg><span>Check for updates</span></button>
+        </div>
+        <div class="uc-sources" id="ucSources" role="group" aria-label="Sources to check"></div>
+        <div class="dom-verdict" id="ucVerdict" aria-live="polite"></div>
+        <div class="uc-tiles" id="ucTiles"></div>
+        <div class="tabs" id="ucTabs">
+          <button class="tab active" data-uc="windows">Windows <span class="count" id="cntUcWin"></span></button>
+          <button class="tab" data-uc="apps">Apps <span class="count" id="cntUcApps"></span></button>
+          <button class="tab" data-uc="history">History &amp; health</button>
+        </div>
+        <div id="ucBody"></div>
+        <div class="card mt" id="ucConsoleCard" hidden>
+          <h3>winget output</h3>
+          <div class="console" id="ucConsole" style="max-height:280px"></div>
+        </div>
       </section>
 
       <!-- ==================== HEALTH ==================== -->
@@ -798,21 +823,10 @@
           <p class="muted" style="font-size:12.5px; line-height:1.5; margin-bottom:10px">
             Why is Windows Update stuck? This shows the recent update history with the cryptic <span class="mono">0x800f…</span>
             error codes translated into plain English, plus the health of the services updates depend on. Pairs with the
-            Update-cache reset below.
+            Update-cache reset below. To see what's <em>pending</em> — for Windows and your apps — use the
+            <a href="#" class="lnk" id="lnkToUpdates">Updates</a> page.
           </p>
           <div id="wuBody"><div class="muted" style="font-size:12.5px">Press Check to read the update history and decode any failures.</div></div>
-        </div>
-
-        <div class="card" style="margin-bottom:12px">
-          <h3>Software updates <span class="muted" style="font-weight:400; font-size:12px">· no winget</span>
-            <span class="right"><button class="btn small" id="btnAppVerCheck" data-tip="Reads your installed apps and checks the common ones against their official source for a newer version. No winget, nothing installed — just a heads-up and a download link.">Check</button></span></h3>
-          <p class="muted" style="font-size:12.5px; line-height:1.5; margin-bottom:10px">
-            Reads what's installed locally and cross-references a curated list of common apps against their
-            <strong>official</strong> sources (the vendor's own version endpoint, or that project's GitHub
-            Releases) for a newer version — no winget, nothing installed. When one's behind, you get the
-            version gap and a link to the official download.
-          </p>
-          <div id="appVerBody"><div class="muted" style="font-size:12.5px">Press Check to compare your installed apps against their latest official releases.</div></div>
         </div>
 
         <div class="grid cols-2" style="margin-bottom:12px">

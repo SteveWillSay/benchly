@@ -109,8 +109,16 @@ hitters streaming their output live — SFC, DISM, chkdsk, winsock reset, Window
 reset — each spelling out exactly what it touches. Two Toolbox cards answer the everyday "why":
 **Pending restart** (the breadcrumbs Windows leaves when a reboot is owed — often why updates
 keep failing) and the **Update doctor** (it decodes those cryptic `0x800f…` codes into plain
-English). For cosmetic breakage — blank icons, dead Store, broken Start search — there's
+English) — both are also on the **Updates** page, under **History & health**. For cosmetic breakage — blank icons, dead Store, broken Start search — there's
 **Cleanup → Shell & cache repair**.
+
+### "Is this PC actually up to date?"
+
+Open **Updates** and press **Check for updates**. One pass tells you what Windows Update has
+pending, which installed apps have a newer version, whether Benchly itself is behind, and
+whether a restart is owed. Update apps from the list (each one asks first), and hand Windows
+updates to Windows with **Open Windows Update**. On a work PC the winget source starts switched
+off — the chips under the page title control what a check uses.
 
 ### "I'm the family's IT person and I'm fixing a relative's laptop."
 
@@ -165,7 +173,8 @@ Click the **version number** in the corner (or Ctrl + K → "Check for Benchly u
 there's a newer build, Benchly downloads it, **verifies it against the release's published
 SHA-256**, swaps itself in place and relaunches — with a progress bar the whole way. Same single
 click whether you're portable or installed; an install under `Program Files` just adds one UAC
-prompt. Nothing downloads or changes unless you click.
+prompt. Nothing downloads or changes unless you click. The **Updates** page includes the same
+check, so a general "is everything current?" pass covers Benchly too.
 
 ## 7. The promise underneath all of it
 

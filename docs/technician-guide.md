@@ -158,11 +158,9 @@ Installed apps (read straight from the registry), in tabs:
 - **Hotfixes** — installed updates (falls back to the Windows Update history when QFE is empty).
 - **Scheduled tasks** — non-Microsoft tasks, failures first.
 - **Browser extensions** — across Chrome/Edge/Brave/Firefox.
-- **Pending updates** — what Windows Update has queued.
-- **App updates** — **Check** finds newer versions of your installed apps via **winget** and
-  updates them individually or all at once, with live output. (For machines where winget is
-  blocked, use **Cleanup → App remnants**' sibling: the winget-free **Software updates** check in
-  the Toolbox — §17 — which checks official sources instead.)
+
+Looking for what's out of date? Pending Windows updates and app updates moved to their own
+**Updates** page in 2.16 — see §15.
 
 ## 10. Devices
 
@@ -237,9 +235,8 @@ The repair bench.
   why updates keep failing); **Restart now** *(with a warning)* when ready.
 - **Update doctor** — **Check** shows recent Windows Update history with the cryptic `0x800f…`
   codes decoded, the last successful scan/install, and the health of the services updates rely on.
-- **Software updates (no winget)** — **Scan** reads installed apps and checks a curated list of
-  common apps against their **official** sources (vendor endpoints / GitHub Releases) for a newer
-  version — no winget, nothing installed. **Get x.y.z** opens the vendor's official download page.
+  The same view is on **Updates → History & health** (§15), which is also where *checking for*
+  updates lives.
 - **Error-code decoder** — paste any Windows status code (`0x8007…`, an NTSTATUS, a Stop code, a
   decimal) for plain English.
 - **User profile health** — **Check** reads ProfileList for corrupted (`.bak`) and temporary
@@ -261,7 +258,48 @@ The repair bench.
   — each streams its output live and spells out exactly what it touches.
 - Plus a **memory diagnostic** launcher and a paste-ready **ticket summary**.
 
-## 15. Fix-It
+## 15. Updates
+
+One check for everything on the machine that can be out of date. Press **Check for updates**
+and Benchly asks every source at once; each result appears as its source answers, so the quick
+ones don't wait for Windows Update.
+
+- **Sources** (the chips under the title) choose what a check uses. Your choice is remembered
+  per PC — it doesn't follow a roaming profile to another machine.
+    - **Windows Update** — asks Windows' own update service what's pending. It uses whichever
+      server the PC is set up for — Microsoft Update, or your **WSUS** server on a managed PC —
+      so a managed machine only reports what its administrators have approved.
+    - **Apps · winget** — the Windows Package Manager, for every installed app its catalogue
+      recognises. **Off by default on a managed PC** (domain- or Entra-joined, or pointed at
+      WSUS), where endpoint protection often blocks it. Switch it on if your organisation allows.
+    - **Apps · official sources** — Benchly's own check of a curated list of common apps against
+      each vendor's version endpoint or GitHub Releases. No package manager is involved, so it
+      works where winget is blocked.
+    - **Benchly** — whether there's a newer build of Benchly itself.
+- **The verdict and the four tiles** — Windows, Apps, Benchly and Restart — are the headline.
+  Click a tile to jump to its detail. The badge on the left rail shows the total found.
+  **Up to date** means everything that was asked answered. If a source failed, or an app's
+  latest version couldn't be fetched, the tile reads **Partly checked** (or **Couldn't check**)
+  and the verdict names what's missing — press **Check again** to retry.
+- **Windows** tab — each pending update with its type (security, driver, definitions, feature…),
+  severity, size, a **KB** link to Microsoft's article, and whether it needs a restart; optional
+  updates are tagged. The strip above the list names the update source and when Windows last
+  scanned and installed on its own. If the search fails, the error code is decoded into plain
+  English with what to try. **Open Windows Update** hands over to Settings — *Benchly reports
+  what's pending; Windows installs it.*
+- **Apps** tab — one merged list. An app both sources know about appears once, tagged with who
+  found it. **Update** runs winget for that one app; **Update all via winget** does every app
+  winget can, streaming its output; **Site** / **Get x.y.z** opens the vendor's official download
+  page in your browser; **Microsoft Store updates** opens the Store's own update page. Every
+  install asks first, and Benchly will only update an app winget itself has just listed.
+- **History & health** tab — whether a restart is owed (with **Restart now**, after a warning),
+  the recent Windows Update history with result codes decoded, and the health of the update
+  services. It's the Toolbox's Update doctor, in the place you'd look for it.
+
+Nothing is checked until you press the button — every source is a network lookup — and nothing
+is installed without a confirm.
+
+## 16. Fix-It
 
 Symptom-first runbooks — *no internet, no sound, Windows Update stuck, can't print, running
 slow* — that chain the right diagnostics together and offer safe, confirm-first fixes as they
@@ -269,7 +307,7 @@ go. There's also **Recover from a scam**: one guided, read-only pass after a rem
 incident that checks remote-access tools, persistence, Defender exclusions and admin accounts,
 then hands you an ordered checklist. It only ever flags things — it never deletes anything.
 
-## 16. Cleanup
+## 17. Cleanup
 
 Tabs: **Junk files · Large & duplicate · Debloat apps · App remnants · Tweaks · Repair.**
 
@@ -294,7 +332,7 @@ Tabs: **Junk files · Large & duplicate · Debloat apps · App remnants · Tweak
 - **Repair** — the cosmetic-breakage fixes (blank icons, dead Store, broken Start search); it
   rebuilds caches and restarts the shell without touching your files.
 
-## 17. Helper
+## 18. Helper
 
 The page for when *you're* the family's IT person — big friendly buttons, plain language.
 
@@ -310,13 +348,13 @@ The page for when *you're* the family's IT person — big friendly buttons, plai
   It only ever **copies**, never moves — a failing source disk is never written to.
 - **Is this a scam?** — paste a suspicious email or link for a simple red/amber/green read.
 
-## 18. Fleet
+## 19. Fleet
 
 For more than one machine: compare exported report JSONs side by side to spot drift, and pull
 **remote snapshots over WinRM** (credentials you type, passed through the environment for that
 one call and **never written to disk**).
 
-## 19. Workplace
+## 20. Workplace
 
 The corporate / small-business page, in four tabs — three read-only, one that configures.
 
@@ -333,7 +371,7 @@ The corporate / small-business page, in four tabs — three read-only, one that 
   lock, UAC. Each is opt-in, shows the exact key, and is reversible (**Clear** returns it to the
   Windows default). Warns if the machine is already centrally managed.
 
-## 20. Export Report
+## 21. Export Report
 
 **Export report** (title bar) builds a clean, standalone **HTML** report and a **PDF** in the
 background with stage-by-stage progress, plus a machine-readable **JSON twin** saved alongside.
@@ -341,7 +379,7 @@ Hand the HTML or PDF to a client; keep the JSON — it's what Fleet compares.
 
 ---
 
-## 21. What needs administrator rights
+## 22. What needs administrator rights
 
 Run everything as a standard user first; elevate only when you need one of these (they stay
 hidden until you do):
@@ -356,15 +394,16 @@ hidden until you do):
 Use **Run as admin** in the title bar; Benchly relaunches elevated and returns you to the same
 page. It never escalates on its own.
 
-## 22. The safety model (read before pressing anything destructive)
+## 23. The safety model (read before pressing anything destructive)
 
 - **Read-first.** Most of Benchly is read-only; the parts that change Windows show the change
   first.
 - **Reversible.** Tweaks restore the Windows default when toggled off; file deletions go to the
   Recycle Bin; the AppX-remnant and cleanup removals are Recycle-Bin and path-scoped.
 - **Named egress.** Nothing leaves by default. VirusTotal gets a hash; a domain lookup the domain
-  name; a remote snapshot the credentials you typed (never stored). The email and URL tools read
-  and resolve — they never run anything.
+  name; a remote snapshot the credentials you typed (never stored). An update check asks only the
+  sources you've left switched on, and only when you press the button. The email and URL tools
+  read and resolve — they never run anything.
 - **Secrets.** The VirusTotal API key is DPAPI-encrypted at rest; the BitLocker recovery key is
   only ever shown to you, never logged or sent.
 

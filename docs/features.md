@@ -137,10 +137,9 @@ handles, the network connections it owns, and the full command line.
 
 Installed apps (read straight from the registry, not a flaky WMI query), startup entries
 with their on/off state and an estimated boot impact, services, and hotfix history. Plus
-three audits — non-Microsoft **scheduled tasks** (failures first), **browser extensions**
-across Chrome/Edge/Brave/Firefox, and **pending Windows Updates** — and an **App updates**
-tab that finds newer versions of your installed apps through winget and updates them, one at
-a time or all at once.
+two audits — non-Microsoft **scheduled tasks** (failures first) and **browser extensions**
+across Chrome/Edge/Brave/Firefox. (Wondering what's out of date? That has its own page now —
+see [Updates](#updates).)
 
 ## Devices
 
@@ -233,16 +232,8 @@ The repair bench:
 - **Update doctor** — the recent Windows Update history with the cryptic `0x800f…` / `0x80070…`
   result codes **decoded into plain English and what to do**, the last successful scan and
   install, and the health of the services updates rely on. It treats the cause where the
-  Update-cache reset treats the symptom.
-- **Software updates (no winget)** — reads what's installed from the registry and cross-references
-  a *curated* list of common apps (browsers, IT and dev tools, media, utilities) against their
-  **official** sources — the vendor's own version endpoint, or that project's GitHub Releases — for
-  a newer version. It's deliberately winget-free: only plain HTTPS "what's the latest version?"
-  lookups go out, each straight to the one vendor, so there's no package-manager behaviour for
-  endpoint protection to trip over. When something's behind you get the installed-vs-latest gap and
-  a button to open the **official download page** in your browser; Benchly never downloads or
-  installs anything itself. Coverage is the curated set (matched against what you actually have) and
-  grows over time — apps it doesn't know about are simply left out, not guessed at.
+  Update-cache reset treats the symptom. (It's also the **History & health** tab of the
+  [Updates](#updates) page, which is where *checking for* updates lives.)
 - **Configuration baseline** — snapshot installed software, services and startup while the
   machine's healthy, then compare later to see precisely what changed. The **"what changed?"**
   diff also catches everyday Windows settings that have drifted since the snapshot — display
@@ -261,6 +252,46 @@ The repair bench:
   - *USB drops* — devices that keep reconnecting, plus anything sitting in a fault state.
   - *Mark the freeze* — hit it the instant something hiccups and Benchly scoops up every log
     entry from around that moment, so an intermittent stall leaves a trail.
+
+## Updates
+
+"Is this machine up to date?" used to mean looking in three places. Now it's one page and one
+button: **Check for updates** asks every source at once and puts the answer on one screen — a
+plain-English verdict, four tiles (Windows, Apps, Benchly, Restart), then a tab for the detail.
+Results land as each source answers, so the quick ones don't wait for the slow one.
+
+- **Windows.** Benchly asks Windows' own update service what's pending — the same question
+  Settings asks — and shows each update with what it *is* (security, driver, definitions,
+  feature…), its severity, size, a link to the **KB article**, and whether it'll need a restart.
+  Optional updates are tagged so they don't look like a problem. It uses whichever server the PC
+  is set up for, so on a **WSUS-managed** machine you see what your administrators have approved,
+  and the page says so. If the search fails you get the reason in plain English rather than a
+  hex code. Installing stays with Windows: one click opens Windows Update in Settings, where the
+  licence terms, restarts and active hours are handled properly.
+- **Apps.** Two checks, merged into one list. The **Windows Package Manager (winget)** covers
+  every installed app its catalogue recognises. Alongside it, Benchly's own **official-source**
+  check compares a curated list of common apps (browsers, IT and dev tools, media, utilities)
+  against each vendor's own version endpoint or GitHub Releases — no package manager involved,
+  so it still works on locked-down machines where endpoint protection blocks winget. An app both
+  know about appears once, tagged with who found it. From there: **Update** one app, **Update
+  all** that winget can (with live output), or open the vendor's **official download page**.
+  Every install asks first.
+- **Benchly.** Whether there's a newer build of Benchly itself — the same check as clicking the
+  version number.
+- **Restart.** Whether Windows is waiting on a reboot. It matters here because a pending restart
+  is the usual reason the *next* update won't install.
+- **History & health.** The recent Windows Update history with result codes decoded, the last
+  successful scan and install, and the health of the update services.
+
+It's careful by default. **Nothing is checked until you press the button** — every source is a
+network lookup, so none of it runs on its own. The **source chips** under the title let you
+switch any of the four off, and Benchly remembers per PC. And on a **work PC** (domain- or
+Entra-joined, or pointed at WSUS) winget starts **switched off**, because security software on
+managed machines often blocks it — switch it on if your organisation allows it. No tool can
+check *every* app; the page tells you how many programs are installed and what each source can
+cover, rather than implying the rest are fine. The same goes for failures: if a source can't be
+reached or an app can't be compared, the tile says **Partly checked** or **Couldn't check** —
+never a green "Up to date".
 
 ## Fix-It
 
