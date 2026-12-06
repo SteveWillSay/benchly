@@ -1,0 +1,2 @@
+499906d0faa7b726681de9ae3d25a3d1a655a3f4b797099da26a325deaa98cd2  Benchly-2.16.0-portable.exe
+185cee3ee7f62b5b6bfec52afa5ec8d94c4e19cb203381236b290181e3ecbb42  Benchly-Setup-2.16.0.exe
