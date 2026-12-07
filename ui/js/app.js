@@ -4838,6 +4838,19 @@ $("#btnRestartExplorer").onclick = async () => {
 
 /* ================= in-app changelog ================= */
 const CHANGELOG = [
+  { v: "3.1.0", name: "Every page opens with a verdict", items: [
+    "Every page now starts the way Home does: one plain sentence at the top says what the page found, with when it was checked beside it.",
+    "The Updates page is rebuilt. The four tiles and the tabs are gone: what was found is listed worst first (a pending restart, Windows updates, apps, Benchly) and each row shows its detail in place. The sources are switches under the verdict, and History and health is its own view with a way back. Nothing is checked until you ask.",
+    "Health audit, Event log and Devices list their findings as rows, worst first, with the score and explanations in a side column.",
+    "Live view shows live readings only. Its verdict names what is working hard right now (processor, memory or a nearly full drive) and only changes after five readings in a row, so it does not flicker. The health score is on Health audit and the PC's facts are on Home.",
+    "Home is on number key 1. Keys 2 to 9 and 0 open the pages they always have. Live view, which used to be on 1, is Home's second tab.",
+    "No more small print: text that was 10 to 12 pixels is now 13 throughout.",
+    "Dates read from Windows are now understood the same way whatever the PC's regional format, and Windows Update times are shown in local time.",
+    "Fixed: updating a copy installed in Program Files could fail because the path was cut at the space. Choosing No on the Windows permission prompt now leaves Benchly open with a clear message instead of closing it.",
+    "Security: values passed to PowerShell are now quoted against every character PowerShell treats as a quotation mark. The updater locks the downloaded build, checks it again and holds it until the new version is running. When Benchly runs as administrator, PowerShell and Explorer are started from their full Windows paths, and links and Settings pages are checked against an allow-list before they open.",
+    "Windows contrast themes: the processor-thread cells and chart colour keys on Live view stay visible.",
+    "Still to come: Security overview, Storage, Network, Workplace, Cleanup, Toolbox, Fix-It, Helper and Fleet have their verdict but keep their cards underneath for now.",
+  ] },
   { v: "3.0.0", name: "Triage — a new Benchly", items: [
     "Benchly has been redesigned from the ground up. It is now light and Windows-native by default, with a dark mode: Appearance (bottom of the left rail) offers Match Windows, Light, Dark and Chevron, and the window's own title bar follows your choice.",
     "New Home page. It opens with one sentence that says how this PC is doing, then lists what needs attention, worst first. Each row says what is wrong in plain words and has one button that takes you to the right place. Notes and the checks that passed sit underneath, and a side column shows live processor, memory, drive and network readings. Home only reads and navigates; it never changes anything or checks for updates by itself.",

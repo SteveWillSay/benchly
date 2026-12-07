@@ -4,7 +4,7 @@ Every release of Benchly, newest first. Dates are when each build was cut.
 Versioning is semantic-ish: minor versions add features, patch versions fix and polish.
 The same notes show up in the app — click the version number in the corner for "What's new".
 
-## Unreleased
+## [3.1.0] — 2026-12-07
 
 The second step of the redesign: every page now starts the way Home does, and the Updates, Health
 audit, Event log, Devices and Live view pages are rebuilt in the same style.

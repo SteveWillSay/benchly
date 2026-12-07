@@ -59,7 +59,7 @@ def _shell_open(target):
         subprocess.Popen([_explorer_exe(), target])
     else:
         os.startfile(target)
-APP_VERSION = "3.0.0"
+APP_VERSION = "3.1.0"
 
 
 def resource_path(rel: str) -> str:

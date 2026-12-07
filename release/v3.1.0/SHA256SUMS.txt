@@ -1,0 +1,2 @@
+836be1f13d1c21088a1b5a50ceeb08f3ed55e9d066d3c66d6fce49a72711cfc8  Benchly-3.1.0-portable.exe
+c89e7c873dba870ff99eb7218eacac312ea79bf474c13711b916b8d9f3c2a256  Benchly-Setup-3.1.0.exe
