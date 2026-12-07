@@ -7,7 +7,7 @@ especially on the Public profile) and allows for programs in user-writable paths
 flagged. Read-only by default; disabling a rule is optional, confirmed and reversible.
 """
 
-from .ps import ps_json, as_list, run_ps
+from .ps import ps_json, as_list, run_ps, quote
 from . import security
 
 # Genuinely user-writable spots a port-opening binary shouldn't normally live in.
@@ -94,8 +94,7 @@ def inbound_allows():
 def disable_rule(name):
     if not security.is_admin():
         return {"ok": False, "error": "Changing firewall rules needs elevation — use Run as admin."}
-    safe = name.replace("'", "''")
-    out = run_ps(f"& {{ Disable-NetFirewallRule -DisplayName '{safe}' -ErrorAction SilentlyContinue; 'OK' }}",
+    out = run_ps(f"& {{ Disable-NetFirewallRule -DisplayName {quote(name)} -ErrorAction SilentlyContinue; 'OK' }}",
                  timeout=20)
     if "OK" in out:
         return {"ok": True, "where": f"Disabled inbound rule '{name}' (re-enable in Windows Firewall)."}

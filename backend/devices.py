@@ -220,7 +220,7 @@ def printer_clear_offline(name):
     """Untick 'Use Printer Offline' and nudge the spooler so it comes back online."""
     if not re.match(r"^[\w .,\-()#&]+$", str(name or "")):
         return {"ok": False, "error": "Invalid printer name."}
-    safe = name.replace("'", "''")
+    safe = name.replace("'", "''")   # the name is allow-listed above; this is WQL's own escape
     out = run_ps("& { $p = Get-CimInstance Win32_Printer -Filter \"Name='" + safe + "'\" -ErrorAction SilentlyContinue; "
                  "if ($p) { $p | Invoke-CimMethod -MethodName Resume -ErrorAction SilentlyContinue | Out-Null; "
                  "$p | Set-CimInstance -Property @{WorkOffline=$false} -ErrorAction SilentlyContinue; 'OK' } else { 'NF' } }",

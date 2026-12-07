@@ -9,7 +9,7 @@ state. Removal is reversible and admin-gated.
 
 import re
 
-from .ps import ps_json, as_list, run_ps
+from .ps import ps_json, as_list, run_ps, quote
 from . import security
 
 _AUDIT_PS = r"""
@@ -126,8 +126,7 @@ def remove_exclusion(kind, value):
     param = _REMOVE.get(kind)
     if not param:
         return {"ok": False, "error": "Unknown exclusion type."}
-    safe = str(value).replace("'", "''")
-    out = run_ps(f"& {{ Remove-MpPreference -{param} '{safe}' -ErrorAction SilentlyContinue; 'OK' }}", timeout=30)
+    out = run_ps(f"& {{ Remove-MpPreference -{param} {quote(value)} -ErrorAction SilentlyContinue; 'OK' }}", timeout=30)
     if "OK" in out:
         return {"ok": True, "where": f"Remove-MpPreference -{param} '{value}'"}
     return {"ok": False, "error": "Couldn't remove the exclusion (it may need a higher privilege)."}

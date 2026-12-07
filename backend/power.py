@@ -194,10 +194,11 @@ def disarm_wake_task(task_path):
     if not task_path or not re.match(r"^[\\\w\s\-./()]+$", task_path):
         return {"ok": False, "error": "Invalid task path."}
     # Set WakeToRun off via Set-ScheduledTask settings
-    safe = task_path.replace("'", "''")
+    from .ps import quote
+    safe = quote(task_path)
     cmd = (
-        f"$t = Get-ScheduledTask -TaskPath ([System.IO.Path]::GetDirectoryName('{safe}') + '\\') "
-        f"-TaskName ([System.IO.Path]::GetFileName('{safe}')) -ErrorAction Stop; "
+        f"$t = Get-ScheduledTask -TaskPath ([System.IO.Path]::GetDirectoryName({safe}) + '\\') "
+        f"-TaskName ([System.IO.Path]::GetFileName({safe})) -ErrorAction Stop; "
         "$t.Settings.WakeToRun = $false; Set-ScheduledTask -InputObject $t -ErrorAction Stop | Out-Null; 'OK'"
     )
     from .ps import run_ps

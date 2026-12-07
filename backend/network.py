@@ -9,7 +9,7 @@ import urllib.request
 
 import psutil
 
-from .ps import ps_json, run_ps, as_list, CREATE_NO_WINDOW
+from .ps import ps_json, run_ps, as_list, CREATE_NO_WINDOW, quote
 
 _IPCONFIG_PS = r"""
 Get-NetIPConfiguration -Detailed | ForEach-Object {
@@ -254,8 +254,7 @@ def set_network_category(interface, category):
     """Flip a connection between Public and Private (confirmed in the UI)."""
     if category not in ("Public", "Private"):
         return {"ok": False, "error": "Category must be Public or Private."}
-    safe = str(interface).replace("'", "''")
-    out = run_ps(f"& {{ Set-NetConnectionProfile -InterfaceAlias '{safe}' "
+    out = run_ps(f"& {{ Set-NetConnectionProfile -InterfaceAlias {quote(interface)} "
                  f"-NetworkCategory {category} -ErrorAction SilentlyContinue; 'OK' }}", timeout=20)
     if "OK" in out:
         note = ("Private enables file/printer sharing and network discovery."

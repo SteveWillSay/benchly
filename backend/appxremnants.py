@@ -29,7 +29,7 @@ from datetime import datetime
 # and similar isolation folders that are NOT app remnants and must not be flagged.
 _PFN_RE = re.compile(r"^.+_[a-z0-9]{13}$")
 
-from .ps import ps_json, run_ps, as_list
+from .ps import ps_json, run_ps, as_list, quote
 from . import winfs
 
 try:
@@ -210,8 +210,7 @@ def remove_registration(full_names):
     for fn in (full_names or []):
         if not fn:
             continue
-        safe = str(fn).replace("'", "''")   # single-quote escaping (invariant)
-        out = run_ps(f"try {{ Remove-AppxPackage {all_users}-Package '{safe}' -ErrorAction Stop; 'OK' }} "
+        out = run_ps(f"try {{ Remove-AppxPackage {all_users}-Package {quote(fn)} -ErrorAction Stop; 'OK' }} "
                      "catch { 'ERR: ' + $_.Exception.Message }", timeout=90) or ""
         if "OK" in out:
             removed.append(fn)

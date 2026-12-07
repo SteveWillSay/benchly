@@ -28,6 +28,7 @@ import winreg
 
 from . import settings
 from .jobs import JobStore
+from .ps import POWERSHELL, quote
 
 _API = "https://api.github.com/repos/{repo}/releases/latest"
 
@@ -43,6 +44,7 @@ CREATE_NO_WINDOW = 0x08000000
 
 _jobs = JobStore()
 _staged = {}   # details of the last successful download, for apply_update()
+_held = []     # open handles that keep the staged exe from being replaced before it runs
 
 
 # --------------------------------------------------------------------------- #
@@ -170,8 +172,9 @@ def _expected_hash(checksums_url, filename):
 
 def _run_download(job):
     url = job["url"]
-    filename = url.split("/")[-1].split("?")[0]
-    dest = os.path.join(tempfile.gettempdir(), filename)
+    filename = os.path.basename(url.split("/")[-1].split("?")[0]) or "Benchly-update.exe"
+    # A fresh folder of its own, not a guessable name straight under %TEMP%.
+    dest = os.path.join(tempfile.mkdtemp(prefix="benchly-update-"), filename)
     job["stage"] = "downloading"
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "Benchly"})
@@ -214,7 +217,8 @@ def _run_download(job):
         return
 
     _staged.clear()
-    _staged.update({"path": dest, "mode": job["mode"], "target": job["target"], "verified": True})
+    _staged.update({"path": dest, "mode": job["mode"], "target": job["target"], "verified": True,
+                    "sha256": expected})
     job["stage"] = "ready"
     job["progress"] = 100
     job["ok"] = True
@@ -268,6 +272,48 @@ def _needs_admin_to_write(target):
     return any(p and t.startswith(os.path.normcase(p) + os.sep) for p in pf)
 
 
+def _lock_and_hash(path):
+    """Open `path` so that nothing can write to it, replace it or delete it while the
+    handle stays open, and return (file object, sha256 hex) read through that handle."""
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+    create = ctypes.windll.kernel32.CreateFileW
+    create.restype = wintypes.HANDLE
+    create.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID,
+                       wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+    GENERIC_READ, FILE_SHARE_READ, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL = 0x80000000, 0x1, 3, 0x80
+    handle = create(path, GENERIC_READ, FILE_SHARE_READ, None, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, None)
+    if not handle or handle == wintypes.HANDLE(-1).value:
+        raise OSError("could not open the downloaded update")
+    f = os.fdopen(msvcrt.open_osfhandle(handle, os.O_RDONLY), "rb")
+    h = hashlib.sha256()
+    for chunk in iter(lambda: f.read(1 << 20), b""):
+        h.update(chunk)
+    return f, h.hexdigest().lower()
+
+
+def _argument_list(*args):
+    """A PowerShell -ArgumentList for Start-Process. It joins the items with spaces and adds
+    no quotes of its own, so every item is wrapped in double quotes here (a Windows path
+    cannot contain one) and then made a PowerShell literal."""
+    return ",".join(quote('"' + str(a) + '"') for a in args)
+
+
+def _release_staged(delete=False):
+    while _held:
+        try:
+            _held.pop().close()
+        except Exception:
+            pass
+    if delete:
+        try:
+            os.remove(_staged.get("path") or "")
+        except OSError:
+            pass
+        _staged.clear()
+
+
 def apply_update():
     """Swap the new exe in over the running one, then quit so it can complete.
 
@@ -282,16 +328,37 @@ def apply_update():
     target = _staged["target"]
     if not target or not os.path.isfile(target):
         return {"ok": False, "error": "Couldn't find the running program to update."}
+    # The file was checked when it was downloaded, but it has sat on disk since. Lock it,
+    # hash it again through the lock, and keep the lock until the new build is running —
+    # so what runs (possibly elevated) is byte for byte what the published checksum covers.
+    try:
+        lock, digest = _lock_and_hash(new)
+    except OSError as e:
+        return {"ok": False, "error": f"Couldn't open the downloaded update: {e}"}
+    _held.append(lock)
+    if not _staged.get("sha256") or digest != _staged["sha256"]:
+        _release_staged(delete=True)
+        return {"ok": False, "error": "The downloaded update changed on disk after it was checked, "
+                                      "so it was not installed. Download it again."}
     try:
         elevate = _needs_admin_to_write(target) and not _is_elevated()
         # The freshly-downloaded build knows how to swap itself in (`--apply-update`). Run it
         # to do the swap; when the target is under Program Files, launch it elevated via UAC —
         # so the consent prompt is branded "Benchly" (expected), not a bare cmd.exe.
         if elevate:
-            ps = (f'Start-Process -FilePath "{new}" '
-                  f'-ArgumentList \'--apply-update\',"{new}","{target}" -Verb RunAs -WindowStyle Hidden')
-            subprocess.Popen(["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", ps],
-                             creationflags=DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP, close_fds=True)
+            # Start-Process joins its arguments with spaces and adds no quotes, so each path
+            # carries its own: without them "C:\Program Files\..." is cut at the space.
+            cmd = ("$ErrorActionPreference='Stop'; "
+                   f"Start-Process -FilePath {quote(new)} "
+                   f"-ArgumentList {_argument_list('--apply-update', new, target)} -Verb RunAs -WindowStyle Hidden")
+            # Wait for the answer to the Windows prompt: the lock is held until the new
+            # build is really running, and "No" leaves Benchly open instead of closing it.
+            r = subprocess.run([POWERSHELL, "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", cmd],
+                               capture_output=True, timeout=600, creationflags=CREATE_NO_WINDOW)
+            if r.returncode != 0:
+                _release_staged()
+                return {"ok": False, "error": "Windows did not give permission, so the update was not installed. "
+                                              "Nothing was changed."}
         else:
             subprocess.Popen([new, "--apply-update", new, target],
                              creationflags=DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW,
@@ -300,6 +367,7 @@ def apply_update():
         threading.Timer(1.0, lambda: os._exit(0)).start()
         return {"ok": True, "mode": _staged.get("mode"), "elevate": elevate}
     except Exception as e:
+        _release_staged()
         return {"ok": False, "error": str(e)}
 
 

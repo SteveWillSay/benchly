@@ -12,7 +12,7 @@ management plane. Read-only; never raises.
 
 import winreg
 
-from .ps import ps_json, as_list
+from .ps import ps_json, as_list, quote
 
 # Known agents keyed by category. Each entry: friendly name, the set of service
 # names that indicate presence (lowercased at match time), and a short note.
@@ -99,9 +99,8 @@ def _file_version(pathname):
     exe = _exe_path(pathname)
     if not exe or ".exe" not in exe.lower():
         return None
-    safe = exe.replace("'", "''")
     info = ps_json(
-        f"$f = Get-Item -LiteralPath '{safe}'; "
+        f"$f = Get-Item -LiteralPath {quote(exe)}; "
         "$f.VersionInfo.ProductVersion", timeout=20)
     if isinstance(info, str) and info.strip():
         return info.strip()

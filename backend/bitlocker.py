@@ -9,7 +9,8 @@ The recovery key is the single most sensitive value in the app: it is fetched on
 when explicitly requested, never logged, never cached, never sent anywhere.
 """
 
-from .ps import ps_json, as_list, run_ps
+import re
+from .ps import ps_json, as_list, run_ps, quote
 from . import security
 
 _STATUS_PS = r"""
@@ -63,11 +64,10 @@ def get_recovery_key(mount):
     """Reveal the recovery password for a volume — explicit, admin-gated, never stored."""
     if not security.is_admin():
         return {"ok": False, "error": "Reading the recovery key needs elevation — use Run as admin."}
-    if not mount or len(str(mount)) > 4:
+    if not re.fullmatch(r"[A-Za-z]:\\?", str(mount or "")):
         return {"ok": False, "error": "Invalid drive."}
-    safe = str(mount).replace("'", "")
     out = run_ps(
-        "& { (Get-BitLockerVolume -MountPoint '" + safe + "' -ErrorAction SilentlyContinue).KeyProtector | "
+        "& { (Get-BitLockerVolume -MountPoint " + quote(mount) + " -ErrorAction SilentlyContinue).KeyProtector | "
         "Where-Object { $_.KeyProtectorType -eq 'RecoveryPassword' } | "
         "ForEach-Object { $_.KeyProtectorId.Trim('{','}') + '|' + $_.RecoveryPassword } }", timeout=30)
     line = (out or "").strip().splitlines()[0] if out.strip() else ""

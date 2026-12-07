@@ -10,7 +10,7 @@ import socket
 
 import psutil
 
-from .ps import ps_json, as_list
+from .ps import ps_json, as_list, quote
 
 # Well-known service ports for a friendly label
 _WELL_KNOWN = {
@@ -29,7 +29,7 @@ def _signatures(paths):
     uniq = sorted(set(p for p in paths if p))
     if not uniq:
         return {}
-    arr = ",".join("'" + p.replace("'", "''") + "'" for p in uniq)
+    arr = ",".join(quote(p) for p in uniq)
     rows = as_list(ps_json(
         f"@({arr}) | ForEach-Object {{ $s = Get-AuthenticodeSignature -LiteralPath $_ -ErrorAction SilentlyContinue; "
         "[pscustomobject]@{ Path=$_; Status=[string]$s.Status; Signer=$s.SignerCertificate.Subject } }",

@@ -6,11 +6,47 @@ import subprocess
 
 CREATE_NO_WINDOW = 0x08000000
 
+
+def _powershell_exe():
+    """Windows PowerShell by its full path. Benchly often runs elevated, and a bare
+    "powershell.exe" is looked up in the program's folder and the current folder before
+    System32 — places a standard user may be able to write to."""
+    try:
+        import ctypes
+        buf = ctypes.create_unicode_buffer(260)
+        n = ctypes.windll.kernel32.GetSystemDirectoryW(buf, 260)
+        if 0 < n < 260:
+            exe = os.path.join(buf.value, "WindowsPowerShell", "v1.0", "powershell.exe")
+            if os.path.isfile(exe):
+                return exe
+    except Exception:
+        pass
+    return "powershell.exe"
+
+
+POWERSHELL = _powershell_exe()
+
 _PS_PREFIX = (
     "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; "
     "$ProgressPreference='SilentlyContinue'; "
     "$ErrorActionPreference='SilentlyContinue'; "
 )
+
+
+# PowerShell ends a single-quoted string at ANY of these: the ASCII apostrophe and four
+# typographic quotes (U+2018, U+2019, U+201A, U+201B). Doubling only the apostrophe leaves
+# the other four able to close the string and start a new command.
+_PS_SINGLE_QUOTES = "'‘’‚‛"
+
+
+def quote(value) -> str:
+    """Return `value` as a PowerShell single-quoted literal, safe to put in a command.
+
+    Every character PowerShell accepts as a single quote is doubled. Use this for every
+    value that goes into a command string; never build the quotes by hand.
+    """
+    text = "".join(c * 2 if c in _PS_SINGLE_QUOTES else c for c in str(value))
+    return "'" + text + "'"
 
 
 def run_ps(command: str, timeout: int = 45, env: dict | None = None) -> str:
@@ -22,7 +58,7 @@ def run_ps(command: str, timeout: int = 45, env: dict | None = None) -> str:
     try:
         result = subprocess.run(
             [
-                "powershell.exe", "-NoProfile", "-NonInteractive",
+                POWERSHELL, "-NoProfile", "-NonInteractive",
                 "-ExecutionPolicy", "Bypass", "-Command", _PS_PREFIX + command,
             ],
             capture_output=True,

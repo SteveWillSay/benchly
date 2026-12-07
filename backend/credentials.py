@@ -9,7 +9,7 @@ is harmless; removing a stale entry is optional and confirmed.
 
 import re
 
-from .ps import ps_json, as_list, run_ps
+from .ps import ps_json, as_list, run_ps, quote
 
 _SMB_STATUS = {0: "OK", 1: "Paused", 2: "Disconnected", 3: "Reconnecting",
                4: "Unavailable", 5: "Failed"}
@@ -70,12 +70,10 @@ def stored_credentials():
 
 def remove_credential(target):
     """Delete a saved credential by its exact target string (confirmed in the UI)."""
-    # Single-quote + double any embedded quotes (the pattern used elsewhere, e.g.
-    # defender.py / firewall.py). A PowerShell *double*-quoted string still evaluates
+    # ps.quote() makes a single-quoted literal. A PowerShell *double*-quoted string still evaluates
     # $(...), $var and backticks, so a credential named e.g. "$(calc.exe)" would run on
     # removal; a single-quoted string is taken literally.
-    safe = str(target).replace("'", "''")
-    out = run_ps(f"cmdkey /delete:'{safe}'", timeout=15) or ""
+    out = run_ps(f"cmdkey /delete:{quote(target)}", timeout=15) or ""
     if "deleted" in out.lower() or "success" in out.lower():
         return {"ok": True, "where": f"Removed saved credential '{target}'."}
     return {"ok": False, "error": "Couldn't remove that credential (it may already be gone)."}

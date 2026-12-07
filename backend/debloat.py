@@ -5,7 +5,7 @@ uncontroversial consumer junk; never system packages. (Privacy/telemetry and
 other registry toggles live in tweaks.py.)
 """
 
-from .ps import ps_json, run_ps, as_list
+from .ps import ps_json, run_ps, as_list, quote
 
 # Conservative classification. "bloat" = safe to remove + pre-checked; "optional"
 # = user's call; everything else is left unclassified (shown, not pre-checked).
@@ -61,8 +61,7 @@ def remove_appx(full_names):
         full_names = [full_names]
     removed, errors = [], []
     for fn in full_names:
-        safe = fn.replace("'", "''")   # PowerShell single-quote escaping
-        out = run_ps(f"try {{ Remove-AppxPackage -Package '{safe}' -ErrorAction Stop; 'OK' }} "
+        out = run_ps(f"try {{ Remove-AppxPackage -Package {quote(fn)} -ErrorAction Stop; 'OK' }} "
                      "catch { 'ERR: ' + $_.Exception.Message }", timeout=60)
         if "OK" in out:
             removed.append(fn)

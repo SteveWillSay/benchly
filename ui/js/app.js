@@ -5152,14 +5152,9 @@ async function startSelfUpdate(latest) {
     if (s.done && s.ready) {
       fill.classList.remove("indet"); fill.classList.add("done"); fill.style.width = "100%";
       stage.textContent = "Installing — Benchly will restart…"; pct.textContent = "";
-      meta.textContent = "The window will close and reopen on the new version.";
+      meta.textContent = "The window will close and reopen on the new version. If Windows asks for permission, choose Yes: it is needed to update a copy in Program Files.";
       const a = await api.apply_update();
       if (!a.ok) { fail(a.error); return; }
-      if (a.elevate) {
-        stage.textContent = "Approve the Windows prompt to finish";
-        meta.innerHTML = pill("warn", "Click <b>Yes</b> on the Windows permission prompt") +
-          " — it's needed to update the copy in Program Files. Benchly will close and reopen on the new version.";
-      }
       return;  // the swap helper waits for this window to close, then relaunches
     }
     if (s.stage === "downloading") {

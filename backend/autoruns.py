@@ -8,7 +8,7 @@ VirusTotal lookup. Unsigned entries in temp/AppData/random paths float to the to
 import os
 import re
 
-from .ps import ps_json, as_list
+from .ps import ps_json, as_list, quote
 
 
 # Categories are queried in one PS round-trip. Each emits {Name, Command, Location}.
@@ -178,7 +178,7 @@ def _signatures(paths):
         return {}
     uniq = sorted(set(paths))
     # build a PS array literal safely
-    arr = ",".join("'" + p.replace("'", "''") + "'" for p in uniq)
+    arr = ",".join(quote(p) for p in uniq)
     rows = as_list(ps_json(
         f"@({arr}) | ForEach-Object {{ $s = Get-AuthenticodeSignature -LiteralPath $_ -ErrorAction SilentlyContinue; "
         "[pscustomobject]@{ Path=$_; Status=[string]$s.Status; Signer=$s.SignerCertificate.Subject } }",
