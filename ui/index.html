@@ -177,11 +177,12 @@
 
       <!-- ==================== DASHBOARD ==================== -->
       <section class="page" id="page-dashboard" aria-label="Live view">
-        <div id="vitals"></div>
+        <h1 class="verdict" id="vd-dashboard" aria-live="polite">Reading this PC…</h1>
+        <div class="verdict-sub"><span id="vs-dashboard">Readings update every second.</span></div>
 
         <div class="grid cols-4">
           <div class="card stat">
-            <div class="label"><span class="swatch" style="background:var(--cpu)"></span>CPU</div>
+            <div class="label"><span class="swatch" style="background:var(--cpu)"></span>Processor</div>
             <div class="value" id="stCpu">—<small>%</small></div>
             <div class="meta" id="stCpuMeta">&nbsp;</div>
             <canvas id="chCpu"></canvas>
@@ -193,7 +194,7 @@
             <canvas id="chRam"></canvas>
           </div>
           <div class="card stat">
-            <div class="label"><span class="swatch" style="background:var(--dsk)"></span>Disk I/O</div>
+            <div class="label"><span class="swatch" style="background:var(--dsk)"></span>Drive activity</div>
             <div class="value" id="stDisk">—</div>
             <div class="meta" id="stDiskMeta">&nbsp;</div>
             <canvas id="chDisk"></canvas>
@@ -206,51 +207,30 @@
           </div>
         </div>
 
-        <div class="grid dash-mid mt">
+        <div class="grid cols-2 mt">
           <div class="card">
-            <h3>Health score <span class="right"><button class="btn ghost small" id="dashAuditLink">Details<svg class="ic sm"><use href="#i-chev"/></svg></button></span></h3>
-            <div class="ring-wrap">
-              <div class="ring" id="dashRing">
-                <svg width="130" height="130" viewBox="0 0 130 130">
-                  <circle class="track" cx="65" cy="65" r="56" fill="none" stroke-width="10"/>
-                  <circle class="arc" cx="65" cy="65" r="56" fill="none" stroke-width="10" stroke-linecap="round" stroke-dasharray="352" stroke-dashoffset="352"/>
-                </svg>
-                <div class="center"><div><div class="num">…</div><div class="cap">scanning</div></div></div>
-              </div>
-              <div id="dashHealthSummary" class="skel-block" style="flex:1">
-                <div class="skel" style="width:85%"></div><div class="skel" style="width:70%"></div><div class="skel" style="width:78%"></div>
-              </div>
-            </div>
-          </div>
-          <div class="card">
-            <h3>Logical cores <span class="right muted" id="coreCount"></span></h3>
+            <h3>Processor threads <span class="right muted" id="coreCount"></span></h3>
             <div id="coreGrid"></div>
           </div>
           <div class="card">
-            <h3>Top processes <span class="right"><button class="btn ghost small" id="dashProcLink">All<svg class="ic sm"><use href="#i-chev"/></svg></button></span></h3>
+            <h3>Busiest processes <span class="right"><button class="btn small" id="dashProcLink">All processes</button></span></h3>
             <div id="dashTopProcs" class="skel-block">
               <div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div>
             </div>
           </div>
         </div>
 
-        <div class="grid cols-2 mt">
-          <div class="card">
-            <h3>At a glance</h3>
-            <dl class="kv" id="dashGlance"></dl>
-          </div>
-          <div class="card">
-            <h3>Volumes <span class="right muted">click to analyze</span></h3>
-            <div id="dashVolumes" class="skel-block"><div class="skel"></div><div class="skel"></div></div>
-          </div>
+        <div class="card mt">
+          <h3>Drives <span class="right muted">Click a drive to see what is using the space</span></h3>
+          <div id="dashVolumes" class="skel-block"><div class="skel"></div><div class="skel"></div></div>
         </div>
       </section>
 
       <!-- ==================== SYSTEM ==================== -->
       <section class="page" id="page-system">
-        <div class="page-head">
-          <div><h2>System</h2><div class="desc">Hardware, firmware and OS inventory</div></div>
-          <div class="spacer"></div>
+        <h1 class="verdict" id="vd-system" aria-live="polite">Reading this PC's hardware…</h1>
+        <div class="verdict-sub">
+          <span id="vs-system" role="status">Hardware, firmware and Windows.</span>
           <button class="btn" id="btnSysRefresh"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button>
         </div>
         <div class="card" style="margin-bottom:12px">
@@ -264,18 +244,18 @@
         <div class="grid cols-2" style="margin-bottom:12px">
           <div class="card">
             <h3>GPU stability &amp; throttle <span class="right"><button class="btn small" id="btnGpuForensics">Check</button></span></h3>
-            <p class="muted" style="font-size:12px; margin-bottom:8px">Live clocks, throttle reasons, and a 30-day history of GPU driver resets (TDRs) — "is my overclock stable?"</p>
+            <p class="muted" style="font-size:13px; margin-bottom:8px">Live clocks, throttle reasons, and a 30-day history of GPU driver resets (TDRs) — "is my overclock stable?"</p>
             <div id="gpuForensicsBody"></div>
           </div>
           <div class="card">
             <h3>Display refresh <span class="right"><button class="btn small" id="btnDisplayLinks">Check</button></span></h3>
-            <p class="muted" style="font-size:12px; margin-bottom:8px">Catches a monitor left below its best refresh rate (the classic "144 Hz panel stuck at 60").</p>
+            <p class="muted" style="font-size:13px; margin-bottom:8px">Catches a monitor left below its best refresh rate (the classic "144 Hz panel stuck at 60").</p>
             <div id="displayLinksBody"></div>
           </div>
         </div>
         <div class="card" style="margin-bottom:12px">
           <h3>Virtualization (WSL / Hyper-V / Docker) <span class="right"><button class="btn small" id="btnVirt">Check</button></span></h3>
-          <p class="muted" style="font-size:12px; margin-bottom:8px">WSL distros and memory cap, ballooning virtual disks, Hyper-V switches, and whether VT-x is on.</p>
+          <p class="muted" style="font-size:13px; margin-bottom:8px">WSL distros and memory cap, ballooning virtual disks, Hyper-V switches, and whether VT-x is on.</p>
           <div id="virtBody"></div>
         </div>
         <div id="systemBody"><div class="card"><div class="skel-block"><div class="skel"></div><div class="skel" style="width:80%"></div><div class="skel" style="width:60%"></div></div></div></div>
@@ -284,42 +264,42 @@
           <h3>Battery &amp; power efficiency <span class="right">
             <button class="btn small" id="btnBatteryReport">Battery</button>
             <button class="btn small ghost" id="btnEnergyReport" title="Runs a ~30s power trace">Energy trace</button></span></h3>
-          <p class="muted" style="font-size:12.5px; line-height:1.5; margin-bottom:8px">
+          <p class="muted" style="font-size:13px; line-height:1.5; margin-bottom:8px">
             Battery wear and cycle count, and a short powercfg trace that names what's hurting power efficiency
             (selective-suspend off, devices blocking sleep, thirsty drivers).
           </p>
-          <div id="powerReportBody"><div class="muted" style="font-size:12.5px">Battery = wear &amp; cycles (laptops). Energy trace needs admin and runs ~30 seconds.</div></div>
+          <div id="powerReportBody"><div class="muted" style="font-size:13px">Battery = wear &amp; cycles (laptops). Energy trace needs admin and runs ~30 seconds.</div></div>
         </div>
 
         <div class="card" style="margin-top:12px">
           <h3>Environment &amp; PATH <span class="right"><button class="btn small" id="btnEnvAudit">Check</button></span></h3>
-          <p class="muted" style="font-size:12.5px; line-height:1.5; margin-bottom:8px">
+          <p class="muted" style="font-size:13px; line-height:1.5; margin-bottom:8px">
             A broken or bloated PATH is a baffling source of "command not found / wrong version runs". This checks
             every entry for missing folders, duplicates and quoting issues.
           </p>
-          <div id="envBody"><div class="muted" style="font-size:12.5px">Press Check to audit the Machine and User PATH.</div></div>
+          <div id="envBody"><div class="muted" style="font-size:13px">Press Check to audit the Machine and User PATH.</div></div>
         </div>
 
         <div class="card" style="margin-top:12px">
           <h3>Installed runtimes <span class="right"><button class="btn small" id="btnRuntimes">Check</button></span></h3>
-          <p class="muted" style="font-size:12.5px; line-height:1.5; margin-bottom:8px">
+          <p class="muted" style="font-size:13px; line-height:1.5; margin-bottom:8px">
             The .NET, Visual C++ and DirectX runtimes a program quietly needs — the "app won't start, missing
             runtime" diagnosis in one place.
           </p>
-          <div id="runtimesBody"><div class="muted" style="font-size:12.5px">Press Check to list the installed runtimes.</div></div>
+          <div id="runtimesBody"><div class="muted" style="font-size:13px">Press Check to list the installed runtimes.</div></div>
         </div>
       </section>
 
       <!-- ==================== STORAGE ==================== -->
       <section class="page" id="page-storage">
-        <div class="page-head">
-          <div><h2>Storage</h2><div class="desc">Physical disks, SMART health, volumes and space analysis</div></div>
-          <div class="spacer"></div>
+        <h1 class="verdict" id="vd-storage" aria-live="polite">Reading the drives…</h1>
+        <div class="verdict-sub">
+          <span id="vs-storage" role="status">Physical drives, their health, volumes and what is using the space.</span>
           <button class="btn" id="btnStorRefresh"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button>
         </div>
         <div class="card" style="margin-bottom:12px">
           <h3>Drive health forecast <span class="right"><button class="btn small" id="btnSmartPredict">Check</button></span></h3>
-          <p class="muted" style="font-size:12px; margin-bottom:8px">Goes beyond the SMART snapshot — trends the scary numbers (wear, growing read/write errors) over time and scores each drive's risk. Trends build up the more you check. SSD wear needs admin.</p>
+          <p class="muted" style="font-size:13px; margin-bottom:8px">Goes beyond the SMART snapshot — trends the scary numbers (wear, growing read/write errors) over time and scores each drive's risk. Trends build up the more you check. SSD wear needs admin.</p>
           <div id="smartPredictBody"></div>
         </div>
         <div id="storageBody"><div class="card"><div class="skel-block"><div class="skel"></div><div class="skel" style="width:75%"></div></div></div></div>
@@ -344,19 +324,19 @@
 
         <div class="card admin-only" style="margin-top:12px">
           <h3>Advanced storage health <span class="right"><button class="btn small" id="btnStorageDeep">Check</button></span></h3>
-          <p class="muted" style="font-size:12.5px; line-height:1.5; margin-bottom:8px">
+          <p class="muted" style="font-size:13px; line-height:1.5; margin-bottom:8px">
             Beyond SMART: is TRIM running on the SSDs, any Storage Spaces pool health, the drives' reliability
             counters, and how much space System Restore's shadow copies are using.
           </p>
-          <div id="storageDeepBody"><div class="muted" style="font-size:12.5px">Press Check for TRIM, Storage Spaces, reliability counters and shadow-copy usage.</div></div>
+          <div id="storageDeepBody"><div class="muted" style="font-size:13px">Press Check for TRIM, Storage Spaces, reliability counters and shadow-copy usage.</div></div>
         </div>
       </section>
 
       <!-- ==================== NETWORK ==================== -->
       <section class="page" id="page-network">
-        <div class="page-head">
-          <div><h2>Network</h2><div class="desc">Adapters, Wi-Fi and diagnostic tools</div></div>
-          <div class="spacer"></div>
+        <h1 class="verdict" id="vd-network" aria-live="polite">Reading the network…</h1>
+        <div class="verdict-sub">
+          <span id="vs-network" role="status">Adapters, Wi-Fi and diagnostic tools.</span>
           <button class="btn" id="btnPublicIp">Show public IP</button>
           <button class="btn" id="btnNetRefresh"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button>
         </div>
@@ -365,7 +345,7 @@
         <div class="card mt">
           <h3>Bufferbloat test <span class="right"><button class="btn small" id="btnBufferbloat">Run (≈10s)</button></span></h3>
           <div class="desc" style="margin:-2px 0 10px">Measures latency while idle, then while the connection is saturated. A low ping that balloons under load (bufferbloat) is why calls stutter when someone's downloading.</div>
-          <div id="bufferbloatBody"><span class="muted" style="font-size:12.5px">Briefly maxes your connection to measure latency under load.</span></div>
+          <div id="bufferbloatBody"><span class="muted" style="font-size:13px">Briefly maxes your connection to measure latency under load.</span></div>
         </div>
 
         <div class="card mt">
@@ -377,7 +357,7 @@
             <span class="muted" id="domStatus"></span>
           </div>
           <div id="domResult" class="mt"></div>
-          <p class="muted" style="font-size:11.5px; margin-top:10px">Only the domain name leaves this PC (to rdap.org, and to VirusTotal if a key is set), plus a TLS handshake to the host. No browsing data is sent.</p>
+          <p class="muted" style="font-size:13px; margin-top:10px">Only the domain name leaves this PC (to rdap.org, and to VirusTotal if a key is set), plus a TLS handshake to the host. No browsing data is sent.</p>
         </div>
 
         <div class="card mt">
@@ -389,13 +369,13 @@
             <span class="muted" id="urlStatus"></span>
           </div>
           <div id="urlResult" class="mt"></div>
-          <p class="muted" style="font-size:11.5px; margin-top:10px">Benchly only requests the URLs — it never runs page scripts. Note: visiting a link can tip off the sender (tracking pixels) or consume a one-time link.</p>
+          <p class="muted" style="font-size:13px; margin-top:10px">Benchly only requests the URLs — it never runs page scripts. Note: visiting a link can tip off the sender (tracking pixels) or consume a one-time link.</p>
         </div>
 
         <div class="card mt">
           <h3>Wi-Fi analyzer <span class="right"><button class="btn small" id="btnWifiScan">Scan</button></span></h3>
           <div class="desc" style="margin:-2px 0 10px">Nearby networks, signal strength, band and 2.4 GHz channel congestion.</div>
-          <div id="wifiBody"><div class="muted" style="font-size:12.5px">Press Scan to list nearby Wi-Fi networks.</div></div>
+          <div id="wifiBody"><div class="muted" style="font-size:13px">Press Scan to list nearby Wi-Fi networks.</div></div>
         </div>
 
         <div class="card mt">
@@ -422,7 +402,7 @@
               <input class="input" id="wolName" placeholder="Name (e.g. Reception PC)" style="width:200px" spellcheck="false">
               <input class="input" id="wolMac" placeholder="MAC — AA:BB:CC:DD:EE:FF" style="width:220px" spellcheck="false">
               <button class="btn" id="btnWolAdd">Save machine</button>
-              <span class="muted" style="font-size:11.5px">Magic packets broadcast on UDP 9 and 7 — the target needs WoL enabled in firmware and NIC.</span>
+              <span class="muted" style="font-size:13px">Magic packets broadcast on UDP 9 and 7 — the target needs WoL enabled in firmware and NIC.</span>
             </div>
             <div id="wolList"></div>
           </div>
@@ -461,7 +441,7 @@
 
         <div class="card" id="sharingCard" style="margin-top:12px">
           <h3>Sharing &amp; firewall <span class="right"><button class="btn small" id="btnSharing">Check</button></span></h3>
-          <p class="muted" style="font-size:12.5px; line-height:1.5; margin-bottom:10px">
+          <p class="muted" style="font-size:13px; line-height:1.5; margin-bottom:10px">
             The network-profile, firewall and saved-credential stuff behind the silent "can't see the printer /
             keeps asking me to sign in" problems.
           </p>
@@ -471,7 +451,7 @@
             <button class="tab" data-sh="creds">Drives &amp; credentials</button>
             <button class="tab" data-sh="dns">DNS &amp; Winsock</button>
           </div>
-          <div id="shProfile"><div class="muted" style="font-size:12.5px">Press Check to read the network profile (Public/Private).</div></div>
+          <div id="shProfile"><div class="muted" style="font-size:13px">Press Check to read the network profile (Public/Private).</div></div>
           <div id="shFirewall" style="display:none"></div>
           <div id="shCreds" style="display:none"></div>
           <div id="shDns" style="display:none"></div>
@@ -480,9 +460,9 @@
 
       <!-- ==================== PROCESSES ==================== -->
       <section class="page" id="page-processes">
-        <div class="page-head">
-          <div><h2>Processes</h2><div class="desc">Hover a row to end a task · click a column to sort</div></div>
-          <div class="spacer"></div>
+        <h1 class="verdict" id="vd-processes" aria-live="polite">Reading what is running…</h1>
+        <div class="verdict-sub">
+          <span id="vs-processes" role="status">Point at a row to end a task. Click a column to sort.</span>
           <input class="input search" id="procSearch" placeholder="Filter by name, user or PID" spellcheck="false">
           <button class="btn" id="btnProcPause"><svg class="ic"><use href="#i-pause"/></svg><span>Pause</span></button>
         </div>
@@ -504,9 +484,9 @@
 
       <!-- ==================== SOFTWARE ==================== -->
       <section class="page" id="page-software">
-        <div class="page-head">
-          <div><h2>Software</h2><div class="desc">Installed applications, startup entries, services and hotfixes</div></div>
-          <div class="spacer"></div>
+        <h1 class="verdict" id="vd-software" aria-live="polite">Reading what is installed…</h1>
+        <div class="verdict-sub">
+          <span id="vs-software" role="status">Installed apps, startup entries, services and Windows hotfixes.</span>
           <input class="input search" id="swSearch" placeholder="Filter" spellcheck="false">
         </div>
         <div class="tabs" id="swTabs">
@@ -541,48 +521,41 @@
 
       <!-- ==================== HEALTH ==================== -->
       <section class="page" id="page-health">
-        <div class="page-head">
-          <div><h2>Health audit</h2><div class="desc">Weighted checks across security, maintenance and resources</div></div>
-          <div class="spacer"></div>
+        <h1 class="verdict" id="vd-health" aria-live="polite">Checking this PC…</h1>
+        <div class="verdict-sub">
+          <span id="vs-health" role="status"></span>
           <button class="btn" id="btnHealthRefresh"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button>
         </div>
-        <div class="grid" style="grid-template-columns: 320px 1fr;">
-          <div>
-            <div class="card">
-              <h3>Score</h3>
-              <div class="ring-wrap col">
-                <div class="ring" id="healthRing">
-                  <svg width="130" height="130" viewBox="0 0 130 130">
-                    <circle class="track" cx="65" cy="65" r="56" fill="none" stroke-width="10"/>
-                    <circle class="arc" cx="65" cy="65" r="56" fill="none" stroke-width="10" stroke-linecap="round" stroke-dasharray="352" stroke-dashoffset="352"/>
-                  </svg>
-                  <div class="center"><div><div class="num">…</div><div class="cap">scanning</div></div></div>
-                </div>
-                <div class="muted" id="healthMeta" style="font-size:12px"></div>
+        <div class="home-cols">
+          <section class="worklist" id="healthChecks" aria-label="Checks, worst first"><div class="skel-block"><div class="skel"></div><div class="skel" style="width:85%"></div><div class="skel" style="width:70%"></div></div></section>
+          <aside class="home-side">
+            <h2>Score</h2>
+            <div class="ring-wrap side-ring">
+              <div class="ring" id="healthRing">
+                <svg width="130" height="130" viewBox="0 0 130 130">
+                  <circle class="track" cx="65" cy="65" r="56" fill="none" stroke-width="10"/>
+                  <circle class="arc" cx="65" cy="65" r="56" fill="none" stroke-width="10" stroke-linecap="round" stroke-dasharray="352" stroke-dashoffset="352"/>
+                </svg>
+                <div class="center"><div><div class="num">…</div><div class="cap">checking</div></div></div>
               </div>
+              <p id="healthMeta"></p>
             </div>
-            <div class="card mt">
-              <h3>Scoring</h3>
-              <p class="muted" style="font-size:12px; line-height:1.6">
-                Each check carries a weight. A pass earns full weight, a warning earns half,
-                a failure earns none. Checks that can't run are excluded rather than penalised.
-              </p>
-            </div>
-          </div>
-          <div id="healthChecks"><div class="card"><div class="skel-block"><div class="skel"></div><div class="skel" style="width:85%"></div><div class="skel" style="width:70%"></div></div></div></div>
+            <h2>How the score works</h2>
+            <p class="side-p">Each check carries a weight. A pass earns the full weight, a warning earns half and a failure earns none. Checks that cannot run are left out, not counted against the PC.</p>
+          </aside>
         </div>
       </section>
 
       <!-- ==================== EVENTS ==================== -->
       <section class="page" id="page-events">
-        <div class="page-head">
-          <div><h2>Event log</h2><div class="desc">Errors, warnings and crash history</div></div>
-          <div class="spacer"></div>
+        <h1 class="verdict" id="vd-events" aria-live="polite">Reading the event log…</h1>
+        <div class="verdict-sub">
+          <span id="vs-events" role="status">Errors, warnings and crash history.</span>
           <select class="input" id="evDays">
-            <option value="1">Last 24 hours</option>
-            <option value="3">Last 3 days</option>
-            <option value="7" selected>Last 7 days</option>
-            <option value="14">Last 14 days</option>
+          <option value="1">Last 24 hours</option>
+          <option value="3">Last 3 days</option>
+          <option value="7" selected>Last 7 days</option>
+          <option value="14">Last 14 days</option>
           </select>
           <button class="btn" id="btnEvRefresh"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button>
         </div>
@@ -624,9 +597,9 @@
 
       <!-- ==================== DEVICES ==================== -->
       <section class="page" id="page-devices">
-        <div class="page-head">
-          <div><h2>Devices</h2><div class="desc">Driver problems and printer triage</div></div>
-          <div class="spacer"></div>
+        <h1 class="verdict" id="vd-devices" aria-live="polite">Reading the devices…</h1>
+        <div class="verdict-sub">
+          <span id="vs-devices" role="status">Driver problems and printers.</span>
           <button class="btn" id="btnDevRefresh"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button>
         </div>
         <div id="devBody"><div class="card"><div class="skel-block"><div class="skel"></div><div class="skel" style="width:70%"></div></div></div></div>
@@ -635,19 +608,19 @@
         <div id="usbBody" class="mt"></div>
         <div class="card mt">
           <h3>Audio devices <span class="right"><button class="btn small" id="btnAudioCheck">Check</button></span></h3>
-          <p class="muted" style="font-size:12.5px; line-height:1.5; margin-bottom:8px">
+          <p class="muted" style="font-size:13px; line-height:1.5; margin-bottom:8px">
             The "no sound / wrong output / can't pick a device" triage — playback and recording endpoints, their
             state, and whether the audio services are running.
           </p>
-          <div id="audioBody"><div class="muted" style="font-size:12.5px">Press Check to list audio devices and service health.</div></div>
+          <div id="audioBody"><div class="muted" style="font-size:13px">Press Check to list audio devices and service health.</div></div>
         </div>
       </section>
 
       <!-- ==================== SECURITY ==================== -->
       <section class="page" id="page-security">
-        <div class="page-head">
-          <div><h2>Security</h2><div class="desc">Protection, persistence triage and file reputation</div></div>
-          <div class="spacer"></div>
+        <h1 class="verdict" id="vd-security" aria-live="polite">Reading this PC's protection…</h1>
+        <div class="verdict-sub">
+          <span id="vs-security" role="status">Protection, what starts by itself, and file reputation.</span>
           <button class="btn" id="btnSecRefresh"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button>
         </div>
         <div class="tabs" id="secTabs">
@@ -673,7 +646,7 @@
         <div id="secTabAutoruns" style="display:none">
           <div class="card">
             <h3>Autostart persistence map
-              <span class="right muted" style="font-size:11px">signature-checked; suspicious entries first. Click an entry to check it on VirusTotal.</span>
+              <span class="right muted" style="font-size:13px">signature-checked; suspicious entries first. Click an entry to check it on VirusTotal.</span>
             </h3>
             <div id="autorunsBody"><div class="skel-block"><div class="skel"></div><div class="skel" style="width:80%"></div></div></div>
           </div>
@@ -682,14 +655,14 @@
         <div id="secTabHijack" style="display:none">
           <div class="card">
             <h3>Browser hijack &amp; redirect scan <span class="right"><button class="btn small" id="btnHijackScan">Re-scan</button></span></h3>
-            <div id="hijackBody"><div class="muted" style="font-size:12.5px">Checks hosts file, system proxy, and each browser's homepage &amp; default search engine for hijacks.</div></div>
+            <div id="hijackBody"><div class="muted" style="font-size:13px">Checks hosts file, system proxy, and each browser's homepage &amp; default search engine for hijacks.</div></div>
           </div>
         </div>
 
         <div id="secTabRemote" style="display:none">
           <div class="card">
             <h3>Remote access &amp; recent changes <span class="right"><button class="btn small" id="btnRemoteScan">Re-scan</button></span></h3>
-            <p class="muted" style="font-size:12px; line-height:1.5; margin-bottom:10px">
+            <p class="muted" style="font-size:13px; line-height:1.5; margin-bottom:10px">
               After a tech-support scam, an attacker often leaves a remote-access tool and an extra admin account behind.
               Review anything here you didn't set up yourself.
             </p>
@@ -700,7 +673,7 @@
         <div id="secTabCerts" style="display:none">
           <div class="card">
             <h3>Trusted root certificate audit <span class="right"><button class="btn small" id="btnCertScan">Re-scan</button></span></h3>
-            <p class="muted" style="font-size:12px; line-height:1.5; margin-bottom:10px">
+            <p class="muted" style="font-size:13px; line-height:1.5; margin-bottom:10px">
               A rogue or interception root certificate lets software silently read your HTTPS traffic. Benchly flags
               self-signed roots that aren't from a recognised public CA, plus known antivirus / proxy / adware
               interception roots. “Few certificates” is normal — Windows fetches public roots on demand.
@@ -712,7 +685,7 @@
         <div id="secTabListeners" style="display:none">
           <div class="card">
             <h3>Listening ports <span class="right"><button class="btn small" id="btnListenScan">Re-scan</button></span></h3>
-            <p class="muted" style="font-size:12px; line-height:1.5; margin-bottom:10px">
+            <p class="muted" style="font-size:13px; line-height:1.5; margin-bottom:10px">
               Every port this PC is accepting connections on, the process behind it, and whether that program is
               digitally signed. Unsigned listeners — especially on a network interface — are worth a second look.
             </p>
@@ -722,14 +695,14 @@
 
         <div id="secTabEmail" style="display:none">
           <div class="card">
-            <h3>Email header analyzer <span class="right muted" style="font-size:11px">parsed locally — nothing is sent anywhere</span></h3>
-            <p class="muted" style="font-size:12px; line-height:1.5; margin-bottom:10px">
+            <h3>Email header analyzer <span class="right muted" style="font-size:13px">parsed locally — nothing is sent anywhere</span></h3>
+            <p class="muted" style="font-size:13px; line-height:1.5; margin-bottom:10px">
               Paste the raw headers of a suspicious email (in most clients: ⋯ → “View source” / “Show original”).
               Benchly traces the delivery path, the originating IP, the SPF/DKIM/DMARC results, and the classic
               spoofing tells.
             </p>
             <textarea class="input" id="emailHeaders" spellcheck="false" placeholder="Paste full email headers here…"
-              style="width:100%; min-height:120px; font-family:var(--mono); font-size:12px; resize:vertical"></textarea>
+              style="width:100%; min-height:120px; font-family:var(--mono); font-size:13px; resize:vertical"></textarea>
             <div class="row mt"><button class="btn primary" id="btnEmailCheck">Analyze headers</button>
               <button class="btn ghost" id="btnEmailClear">Clear</button></div>
             <div id="emailResult" class="mt"></div>
@@ -739,27 +712,27 @@
         <div id="secTabPersist" style="display:none">
           <div class="card">
             <h3>Persistence &amp; exclusions <span class="right"><button class="btn small" id="btnPersistScan">Scan</button></span></h3>
-            <p class="muted" style="font-size:12px; line-height:1.5; margin-bottom:10px">
+            <p class="muted" style="font-size:13px; line-height:1.5; margin-bottom:10px">
               The hiding spots autoruns flattens or misses — WMI event subscriptions (fileless persistence),
               services and tasks with suspicious paths, Defender exclusions, and what's executed recently
               (from Prefetch). Findings are ranked context, not verdicts — legit software trips some of these.
             </p>
-            <div id="persistBody"><div class="muted" style="font-size:12.5px">Press Scan to map persistence. Some parts need Run as admin.</div></div>
+            <div id="persistBody"><div class="muted" style="font-size:13px">Press Scan to map persistence. Some parts need Run as admin.</div></div>
           </div>
         </div>
 
         <div id="secTabHarden" style="display:none">
           <div class="card">
             <h3>Hardening scorecard <span class="right" id="hardenScore"></span></h3>
-            <p class="muted" style="font-size:12px; line-height:1.5; margin-bottom:10px">
+            <p class="muted" style="font-size:13px; line-height:1.5; margin-bottom:10px">
               High-value Windows hardening checks, each with a reversible one-click fix that documents exactly
               what it changes. Nothing is applied automatically.
             </p>
-            <div id="hardenBody"><div class="muted" style="font-size:12.5px">Loading…</div></div>
+            <div id="hardenBody"><div class="muted" style="font-size:13px">Loading…</div></div>
           </div>
           <div class="card mt">
             <h3>Attack Surface Reduction rules</h3>
-            <p class="muted" style="font-size:12px; line-height:1.5; margin-bottom:10px">
+            <p class="muted" style="font-size:13px; line-height:1.5; margin-bottom:10px">
               ASR rules block common ransomware and malware behaviours. Set a rule to <b>Audit</b> first (it just
               logs what it would block), then <b>Block</b> once you're confident nothing you use is affected.
             </p>
@@ -770,7 +743,7 @@
         <div id="secTabVt" style="display:none">
           <div class="card">
             <h3>VirusTotal file check
-              <span class="right muted" style="font-size:11px">only the SHA-256 hash leaves this machine — files are never uploaded</span>
+              <span class="right muted" style="font-size:13px">only the SHA-256 hash leaves this machine — files are never uploaded</span>
             </h3>
             <div class="row wrap" style="margin-bottom:10px">
               <input class="input" id="vtKey" type="password" placeholder="VirusTotal API key (free at virustotal.com → profile → API key)" style="flex:1; min-width:300px" spellcheck="false">
@@ -788,14 +761,14 @@
 
       <!-- ==================== TOOLBOX ==================== -->
       <section class="page" id="page-toolbox">
-        <div class="page-head">
-          <div><h2>Toolbox</h2><div class="desc">Repair tools, diagnostics and configuration baseline</div></div>
-          <div class="spacer"></div>
+        <h1 class="verdict" id="vd-toolbox" aria-live="polite">Repair tools, diagnostics and the configuration baseline.</h1>
+        <div class="verdict-sub">
+          <span id="vs-toolbox" role="status">Every tool says what it will change before it runs.</span>
         </div>
         <div class="grid cols-2" style="margin-bottom:12px">
           <div class="card">
             <h3>Restore point — safety net <span class="right muted" id="rpStatus"></span></h3>
-            <p class="muted" style="font-size:12.5px; line-height:1.5; margin-bottom:10px">
+            <p class="muted" style="font-size:13px; line-height:1.5; margin-bottom:10px">
               Create a system restore point before making changes — a one-click rollback if something goes wrong.
             </p>
             <div class="row">
@@ -806,7 +779,7 @@
           </div>
           <div class="card">
             <h3>Backup posture <span class="right" id="bpOverall"></span></h3>
-            <p class="muted" style="font-size:12.5px; line-height:1.5; margin-bottom:10px">
+            <p class="muted" style="font-size:13px; line-height:1.5; margin-bottom:10px">
               If this drive died today, what would be lost? Benchly audits backups — it doesn't make them.
             </p>
             <div id="bpBody"><button class="btn" id="btnBpCheck">Check backup posture</button></div>
@@ -814,28 +787,28 @@
         </div>
         <div class="card" style="margin-bottom:12px">
           <h3>Pending restart <span class="right"><button class="btn small" id="btnRebootCheck">Check</button></span></h3>
-          <p class="muted" style="font-size:12.5px; line-height:1.5; margin-bottom:10px">
+          <p class="muted" style="font-size:13px; line-height:1.5; margin-bottom:10px">
             Windows leaves breadcrumbs when it's waiting on a restart to finish servicing — and until you reboot,
             new updates and some installers quietly fail. This reads every signal and explains it in plain English.
           </p>
-          <div id="rebootBody"><div class="muted" style="font-size:12.5px">Press Check to see whether a restart is pending.</div></div>
+          <div id="rebootBody"><div class="muted" style="font-size:13px">Press Check to see whether a restart is pending.</div></div>
         </div>
 
         <div class="card" style="margin-bottom:12px">
           <h3>Update doctor <span class="right"><button class="btn small" id="btnWuCheck">Check</button></span></h3>
-          <p class="muted" style="font-size:12.5px; line-height:1.5; margin-bottom:10px">
+          <p class="muted" style="font-size:13px; line-height:1.5; margin-bottom:10px">
             Why is Windows Update stuck? This shows the recent update history with the cryptic <span class="mono">0x800f…</span>
             error codes translated into plain English, plus the health of the services updates depend on. Pairs with the
             Update-cache reset below. To see what's <em>pending</em> — for Windows and your apps — use the
             <a href="#" class="lnk" id="lnkToUpdates">Updates</a> page.
           </p>
-          <div id="wuBody"><div class="muted" style="font-size:12.5px">Press Check to read the update history and decode any failures.</div></div>
+          <div id="wuBody"><div class="muted" style="font-size:13px">Press Check to read the update history and decode any failures.</div></div>
         </div>
 
         <div class="grid cols-2" style="margin-bottom:12px">
           <div class="card">
             <h3>Error-code decoder</h3>
-            <p class="muted" style="font-size:12.5px; line-height:1.5; margin-bottom:10px">
+            <p class="muted" style="font-size:13px; line-height:1.5; margin-bottom:10px">
               Paste any Windows error or status code — <span class="mono">0x8007…</span>, an NTSTATUS, a Stop code,
               or a decimal — for plain English: what it means, the HRESULT breakdown, and update-specific advice.
             </p>
@@ -847,18 +820,18 @@
           </div>
           <div class="card">
             <h3>User profile health <span class="right"><button class="btn small" id="btnProfChk">Check</button></span></h3>
-            <p class="muted" style="font-size:12.5px; line-height:1.5; margin-bottom:10px">
+            <p class="muted" style="font-size:13px; line-height:1.5; margin-bottom:10px">
               “Signed in with a temporary profile”, or a profile that won't load? Reads the ProfileList registry for
               corrupted (<span class="mono">.bak</span>) and temporary profiles. Read-only — migrating to a fresh
               account stays your call.
             </p>
-            <div id="profBody"><div class="muted" style="font-size:12.5px">Press Check to scan user profiles.</div></div>
+            <div id="profBody"><div class="muted" style="font-size:13px">Press Check to scan user profiles.</div></div>
           </div>
         </div>
 
         <div class="card" style="margin-bottom:12px">
           <h3>What's locking this file?</h3>
-          <p class="muted" style="font-size:12.5px; line-height:1.5; margin-bottom:10px">
+          <p class="muted" style="font-size:13px; line-height:1.5; margin-bottom:10px">
             “Can't delete — it's open in another program.” Enter a file or folder path and Benchly lists the
             processes holding an open handle to it.
           </p>
@@ -872,29 +845,29 @@
         <div class="grid cols-2" style="margin-bottom:12px">
           <div class="card">
             <h3>File hash</h3>
-            <p class="muted" style="font-size:12.5px; line-height:1.5; margin-bottom:10px">
+            <p class="muted" style="font-size:13px; line-height:1.5; margin-bottom:10px">
               MD5, SHA-1 and SHA-256 of any file — for matching an advisory, verifying a download,
               or feeding the SHA-256 to the VirusTotal check. Computed locally.
             </p>
             <div class="row">
               <button class="btn primary" id="btnHashPick"><svg class="ic"><use href="#i-file"/></svg>Pick a file</button>
-              <span class="muted" id="hashName" style="font-size:12px"></span>
+              <span class="muted" id="hashName" style="font-size:13px"></span>
             </div>
             <div id="hashResult" class="mt"></div>
           </div>
           <div class="card">
             <h3>Hosts file <span class="right"><button class="btn small" id="btnHosts">View</button></span></h3>
-            <p class="muted" style="font-size:12.5px; line-height:1.5; margin-bottom:10px">
+            <p class="muted" style="font-size:13px; line-height:1.5; margin-bottom:10px">
               A tampered hosts file silently redirects domains (a classic hijack, or the “one site
               won't load on this PC only” cause). Shows active mappings and flags non-default ones. Read-only.
             </p>
-            <div id="hostsBody"><div class="muted" style="font-size:12.5px">Press View to read the hosts file.</div></div>
+            <div id="hostsBody"><div class="muted" style="font-size:13px">Press View to read the hosts file.</div></div>
           </div>
         </div>
 
         <div class="card" style="margin-bottom:12px">
           <h3>Performance snapshot <span class="right muted" id="snapStatus"></span></h3>
-          <p class="muted" style="font-size:12.5px; line-height:1.5; margin-bottom:10px">
+          <p class="muted" style="font-size:13px; line-height:1.5; margin-bottom:10px">
             “Why is it slow right now?” — samples the machine for 30 seconds and reports the top CPU, memory and
             disk offenders plus system pressure, ready to copy into a ticket.
           </p>
@@ -908,16 +881,16 @@
 
         <div class="card" style="margin-bottom:12px">
           <h3>Power, sleep &amp; wake doctor <span class="right"><button class="btn small" id="btnPowerScan">Check</button></span></h3>
-          <p class="muted" style="font-size:12.5px; line-height:1.5; margin-bottom:10px">
+          <p class="muted" style="font-size:13px; line-height:1.5; margin-bottom:10px">
             Why won't it sleep? What woke it at 3 AM? What's set to wake it? Plain-English answers from the
             powercfg dark arts.
           </p>
-          <div id="powerBody"><div class="muted" style="font-size:12.5px">Press Check to look at sleep, wake timers and wake devices.</div></div>
+          <div id="powerBody"><div class="muted" style="font-size:13px">Press Check to look at sleep, wake timers and wake devices.</div></div>
         </div>
 
         <div class="card" style="margin-bottom:12px">
           <h3>Gremlin hunters</h3>
-          <p class="muted" style="font-size:12.5px; line-height:1.5; margin-bottom:10px">
+          <p class="muted" style="font-size:13px; line-height:1.5; margin-bottom:10px">
             The weird, intermittent stuff: what's hammering the disk when “nothing” is, which USB device keeps
             dropping, and a button to stamp the moment it just hiccupped.
           </p>
@@ -936,7 +909,7 @@
             <div id="gremUsbResult" class="mt"></div>
           </div>
           <div id="gremFreeze" style="display:none">
-            <p class="muted" style="font-size:12px; margin:2px 0 8px">The instant something hiccups — a freeze, stutter or glitch — hit this. Benchly pulls everything the logs recorded around that moment.</p>
+            <p class="muted" style="font-size:13px; margin:2px 0 8px">The instant something hiccups — a freeze, stutter or glitch — hit this. Benchly pulls everything the logs recorded around that moment.</p>
             <div class="row"><button class="btn primary" id="btnGremFreeze"><svg class="ic sm"><use href="#i-zap"/></svg>It just happened</button></div>
             <div id="gremFreezeResult" class="mt"></div>
           </div>
@@ -953,7 +926,7 @@
           <h3>Configuration baseline
             <span class="right muted" id="blStatus"></span>
           </h3>
-          <p class="muted" style="font-size:12.5px; line-height:1.55; margin-bottom:12px">
+          <p class="muted" style="font-size:13px; line-height:1.55; margin-bottom:12px">
             Save a snapshot of installed software, services and startup entries while the machine is
             healthy. When something breaks later, compare to see exactly what changed.
           </p>
@@ -967,7 +940,7 @@
         <div class="grid cols-2 mt">
           <div class="card">
             <h3>Memory diagnostic</h3>
-            <p class="muted" style="font-size:12.5px; line-height:1.55; margin-bottom:12px">
+            <p class="muted" style="font-size:13px; line-height:1.55; margin-bottom:12px">
               Schedules the built-in Windows Memory Diagnostic — the machine reboots into the test
               (about 10 minutes) and logs the verdict on the way back up. Past results appear below.
             </p>
@@ -985,14 +958,14 @@
 
       <!-- ==================== FIX-IT ==================== -->
       <section class="page" id="page-fixit">
-        <div class="page-head">
-          <div><h2>Fix-It</h2><div class="desc">Guided runbooks for the most common problems</div></div>
-          <div class="spacer"></div>
-          <button class="btn ghost" id="btnFixitBack" style="display:none">← All problems</button>
+        <h1 class="verdict" id="vd-fixit" aria-live="polite">What is wrong with this PC?</h1>
+        <div class="verdict-sub">
+          <span id="vs-fixit" role="status">Guided steps for the most common problems.</span>
+          <button class="btn" id="btnFixitBack" style="display:none">Back to all problems</button>
         </div>
         <div class="card" id="postScamCard" style="margin-bottom:14px">
           <h3>Recovering from a scam or remote-access incident <span class="right"><button class="btn small primary" id="btnPostScam">Run the check</button></span></h3>
-          <p class="muted" style="font-size:12.5px; line-height:1.55; margin-bottom:6px">
+          <p class="muted" style="font-size:13px; line-height:1.55; margin-bottom:6px">
             If you let someone control your PC, or think you were scammed, this does one guided pass — remote-access
             tools, persistence, Defender exclusions and admin accounts — then gives you a clear, ordered list of what
             to do next. It flags things to review; it never deletes anything for you.
@@ -1005,36 +978,37 @@
 
       <!-- ==================== HELPER ==================== -->
       <section class="page" id="page-helper">
-        <div class="page-head">
-          <div><h2>Helper</h2><div class="desc">Friendly tools for fixing a family member's PC — and handing it off</div></div>
+        <h1 class="verdict" id="vd-helper" aria-live="polite">Tools for fixing a family member's PC, and handing it back.</h1>
+        <div class="verdict-sub">
+          <span id="vs-helper" role="status"></span>
         </div>
 
         <div class="grid cols-2" style="margin-bottom:12px">
           <div class="card">
             <h3>Text my tech person <span class="right"><button class="btn small primary" id="btnHelperCard">Build summary</button></span></h3>
-            <p class="muted" style="font-size:12.5px; line-height:1.5; margin-bottom:8px">
+            <p class="muted" style="font-size:13px; line-height:1.5; margin-bottom:8px">
               A plain-English summary of what looks wrong, ready to copy into a text or email to whoever fixes this PC.
             </p>
             <div id="helperCardResult"></div>
           </div>
           <div class="card">
             <h3>Calm this computer down <span class="right"><button class="btn small" id="btnQuietMode">Quiet mode</button></span></h3>
-            <p class="muted" style="font-size:12.5px; line-height:1.5; margin-bottom:8px">
+            <p class="muted" style="font-size:13px; line-height:1.5; margin-bottom:8px">
               Silences the pop-ups, widgets, tips, lock-screen ads and web-search noise in one go. All reversible
               from Cleanup → Tweaks.
             </p>
-            <div id="quietResult" class="muted" style="font-size:12px"></div>
+            <div id="quietResult" class="muted" style="font-size:13px"></div>
           </div>
         </div>
 
         <div class="card" style="margin-bottom:12px">
           <h3>Make it normal again <span class="right"><button class="btn small" id="btnDisplayCheck">Check display</button></span></h3>
-          <p class="muted" style="font-size:12.5px; line-height:1.5; margin-bottom:8px">
+          <p class="muted" style="font-size:13px; line-height:1.5; margin-bottom:8px">
             “Everything's huge / tiny.” Adjust the text size instantly (and reversibly), and see if the screen
             isn't at its best resolution.
           </p>
           <div class="row wrap" style="gap:6px; margin-bottom:8px">
-            <span class="muted" style="font-size:12px; align-self:center">Text size:</span>
+            <span class="muted" style="font-size:13px; align-self:center">Text size:</span>
             <button class="btn ghost small" data-textscale="100">100%</button>
             <button class="btn ghost small" data-textscale="125">125%</button>
             <button class="btn ghost small" data-textscale="150">150%</button>
@@ -1042,13 +1016,13 @@
             <button class="btn ghost small" data-textscale="200">200%</button>
             <button class="btn ghost small" id="btnOpenDisplay">Open display settings</button>
           </div>
-          <div id="displayResult" class="muted" style="font-size:12px"></div>
+          <div id="displayResult" class="muted" style="font-size:13px"></div>
         </div>
 
         <div class="grid cols-2" style="margin-bottom:12px">
           <div class="card">
             <h3>Camera &amp; microphone doctor <span class="right"><button class="btn small" id="btnAvCheck">Check</button></span></h3>
-            <p class="muted" style="font-size:12.5px; line-height:1.5; margin-bottom:8px">
+            <p class="muted" style="font-size:13px; line-height:1.5; margin-bottom:8px">
               “Works everywhere but Zoom.” Checks the Windows privacy permission, which app is using the device,
               and lets you allow a blocked app.
             </p>
@@ -1056,7 +1030,7 @@
           </div>
           <div class="card">
             <h3>BitLocker recovery key <span class="right"><button class="btn small" id="btnBitlocker">Check</button></span></h3>
-            <p class="muted" style="font-size:12.5px; line-height:1.5; margin-bottom:8px">
+            <p class="muted" style="font-size:13px; line-height:1.5; margin-bottom:8px">
               If a drive is encrypted, make sure you've got the recovery key saved somewhere safe — before a repair
               ever asks for it.
             </p>
@@ -1066,7 +1040,7 @@
 
         <div class="card" style="margin-bottom:12px">
           <h3>Rescue my photos &amp; documents <span class="right"><button class="btn small" id="btnRescueScan">Find files</button></span></h3>
-          <p class="muted" style="font-size:12.5px; line-height:1.5; margin-bottom:8px">
+          <p class="muted" style="font-size:13px; line-height:1.5; margin-bottom:8px">
             Copy the irreplaceable stuff (Desktop, Documents, Pictures) onto a drive you plug in. It only ever
             <b>copies</b> — never moves — so a failing disk is never written to.
           </p>
@@ -1074,13 +1048,13 @@
         </div>
 
         <div class="card">
-          <h3>Is this a scam? <span class="right muted" style="font-size:11px">paste an email or a link</span></h3>
-          <p class="muted" style="font-size:12.5px; line-height:1.5; margin-bottom:8px">
+          <h3>Is this a scam? <span class="right muted" style="font-size:13px">paste an email or a link</span></h3>
+          <p class="muted" style="font-size:13px; line-height:1.5; margin-bottom:8px">
             Paste a suspicious email's text/headers, or a link, and get a simple traffic-light read. Never click the
             link or call the number until you're sure.
           </p>
           <textarea class="input" id="scamInput" spellcheck="false" placeholder="Paste the email or link here…"
-            style="width:100%; min-height:90px; font-size:12.5px; resize:vertical"></textarea>
+            style="width:100%; min-height:90px; font-size:13px; resize:vertical"></textarea>
           <div class="row mt"><button class="btn primary" id="btnScamCheck">Check it</button>
             <button class="btn ghost" id="btnScamClear">Clear</button></div>
           <div id="scamResult" class="mt"></div>
@@ -1089,9 +1063,9 @@
 
       <!-- ==================== CLEANUP ==================== -->
       <section class="page" id="page-cleanup">
-        <div class="page-head">
-          <div><h2>Cleanup</h2><div class="desc">Free space and trim what runs — safe and reversible</div></div>
-          <div class="spacer"></div>
+        <h1 class="verdict" id="vd-cleanup" aria-live="polite">Free up space and trim what starts with Windows.</h1>
+        <div class="verdict-sub">
+          <span id="vs-cleanup" role="status">Safe and reversible.</span>
         </div>
         <div class="tabs" id="cleanTabs">
           <button class="tab active" data-clean="junk">Junk files</button>
@@ -1105,14 +1079,14 @@
         <div id="cleanTabJunk">
           <div class="card">
             <h3>Reclaimable space <span class="right" id="junkTotal"></span></h3>
-            <p class="muted" style="font-size:12px; margin-bottom:10px">Temp files and caches only — never your documents. Frees space; won't speed up the CPU.</p>
+            <p class="muted" style="font-size:13px; margin-bottom:10px">Temp files and caches only — never your documents. Frees space; won't speed up the CPU.</p>
             <div id="junkBody"><button class="btn" id="btnJunkScan">Scan for junk</button></div>
           </div>
         </div>
 
         <div id="cleanTabLarge" style="display:none">
           <div class="card">
-            <h3>Large &amp; duplicate files <span class="right muted" style="font-size:11px">deletions go to the Recycle Bin</span></h3>
+            <h3>Large &amp; duplicate files <span class="right muted" style="font-size:13px">deletions go to the Recycle Bin</span></h3>
             <div class="row wrap" style="margin-bottom:10px">
               <input class="input" id="bigPath" placeholder="Folder to scan, e.g. C:\Users\you" style="flex:1; min-width:240px" spellcheck="false">
               <button class="btn primary" id="btnBigScan">Find large files</button>
@@ -1125,16 +1099,16 @@
 
         <div id="cleanTabDebloat" style="display:none">
           <div class="card">
-            <h3>Remove pre-installed apps <span class="right muted" style="font-size:11px">per-user only · re-installable from the Store</span></h3>
-            <p class="muted" style="font-size:12px; margin-bottom:10px">Tip: create a restore point in the Toolbox first. Recommended-bloat is pre-ticked; review before removing.</p>
+            <h3>Remove pre-installed apps <span class="right muted" style="font-size:13px">per-user only · re-installable from the Store</span></h3>
+            <p class="muted" style="font-size:13px; margin-bottom:10px">Tip: create a restore point in the Toolbox first. Recommended-bloat is pre-ticked; review before removing.</p>
             <div id="debloatBody"><div class="skel-block"><div class="skel"></div><div class="skel" style="width:70%"></div></div></div>
           </div>
         </div>
 
         <div id="cleanTabRemnants" style="display:none">
           <div class="card">
-            <h3>Store-app (AppX) remnants <span class="right muted" style="font-size:11px">read-first · removals go to the Recycle Bin</span></h3>
-            <p class="muted" style="font-size:12px; margin-bottom:10px">Finds leftovers from uninstalled or half-removed Store / UWP apps: orphaned per-user data folders (reclaimable space) and broken package registrations Windows still lists. Nothing is removed until you choose.</p>
+            <h3>Store-app (AppX) remnants <span class="right muted" style="font-size:13px">read-first · removals go to the Recycle Bin</span></h3>
+            <p class="muted" style="font-size:13px; margin-bottom:10px">Finds leftovers from uninstalled or half-removed Store / UWP apps: orphaned per-user data folders (reclaimable space) and broken package registrations Windows still lists. Nothing is removed until you choose.</p>
             <div id="remnantsBody"><button class="btn" id="btnRemnantsScan">Scan for remnants</button></div>
           </div>
         </div>
@@ -1143,7 +1117,7 @@
           <div class="card" style="margin-bottom:12px">
             <div class="row" style="gap:10px">
               <svg class="ic" style="color:var(--accent-text)"><use href="#i-shield"/></svg>
-              <span class="muted" style="font-size:12px; flex:1">Every tweak is reversible and shows exactly where it writes in Windows. Toggle on to apply; toggle off to restore the Windows default.</span>
+              <span class="muted" style="font-size:13px; flex:1">Every tweak is reversible and shows exactly where it writes in Windows. Toggle on to apply; toggle off to restore the Windows default.</span>
             </div>
           </div>
           <div class="card" style="margin-bottom:12px">
@@ -1152,28 +1126,28 @@
               <button class="btn" data-plan="balanced">Balanced</button>
               <button class="btn" data-plan="high">High performance</button>
               <button class="btn" data-plan="ultimate">Ultimate performance</button>
-              <span class="muted" id="planStatus" style="font-size:12px"></span>
+              <span class="muted" id="planStatus" style="font-size:13px"></span>
             </div>
-            <p class="muted" style="font-size:11.5px; margin-top:8px">Switches the active Windows power scheme (powercfg). Ultimate is created on first use; not all machines expose it.</p>
+            <p class="muted" style="font-size:13px; margin-top:8px">Switches the active Windows power scheme (powercfg). Ultimate is created on first use; not all machines expose it.</p>
           </div>
           <div id="tweaksBody"><div class="skel-block"><div class="skel"></div><div class="skel" style="width:70%"></div></div></div>
           <div class="row mt" id="explorerRow" style="display:none">
             <button class="btn" id="btnRestartExplorer">Restart Explorer to apply</button>
-            <span class="muted" style="font-size:12px">Some interface tweaks need Explorer to restart (the taskbar will briefly disappear).</span>
+            <span class="muted" style="font-size:13px">Some interface tweaks need Explorer to restart (the taskbar will briefly disappear).</span>
           </div>
         </div>
 
         <div id="cleanTabRepair" style="display:none">
           <div class="card">
             <h3>Cache &amp; shell repair</h3>
-            <p class="muted" style="font-size:12.5px; line-height:1.5; margin-bottom:12px">
+            <p class="muted" style="font-size:13px; line-height:1.5; margin-bottom:12px">
               The “it just looks broken” fixes — blank icons, broken thumbnails, garbled fonts, a dead Start
               search. None of these touch your files; every cache rebuilds itself.
             </p>
             <div id="repairBody"></div>
             <div class="row mt" id="repairExplorerRow" style="display:none">
               <button class="btn" id="btnRepairRestartExplorer">Restart Explorer to finish</button>
-              <span class="muted" style="font-size:12px">The taskbar will briefly disappear, then come back.</span>
+              <span class="muted" style="font-size:13px">The taskbar will briefly disappear, then come back.</span>
             </div>
           </div>
         </div>
@@ -1181,13 +1155,13 @@
 
       <!-- ==================== FLEET ==================== -->
       <section class="page" id="page-fleet">
-        <div class="page-head">
-          <div><h2>Fleet</h2><div class="desc">Remote snapshots over WinRM and cross-machine report comparison</div></div>
-          <div class="spacer"></div>
+        <h1 class="verdict" id="vd-fleet" aria-live="polite">Check other PCs and compare reports.</h1>
+        <div class="verdict-sub">
+          <span id="vs-fleet" role="status">Remote snapshots over WinRM, and report comparison across PCs.</span>
         </div>
 
         <div class="card">
-          <h3>Remote snapshot <span class="right muted" style="font-size:11px">target needs Enable-PSRemoting · credentials are used once and never stored</span></h3>
+          <h3>Remote snapshot <span class="right muted" style="font-size:13px">target needs Enable-PSRemoting · credentials are used once and never stored</span></h3>
           <div class="row wrap">
             <input class="input" id="rmHost" placeholder="Computer name or IP" style="width:220px" spellcheck="false">
             <input class="input" id="rmUser" placeholder="Username (optional, e.g. DOMAIN\tech)" style="width:240px" spellcheck="false">
@@ -1199,7 +1173,7 @@
         </div>
 
         <div class="card mt">
-          <h3>Compare two report exports <span class="right muted" style="font-size:11px">uses the .json files saved next to every exported report</span></h3>
+          <h3>Compare two report exports <span class="right muted" style="font-size:13px">uses the .json files saved next to every exported report</span></h3>
           <div class="row wrap">
             <button class="btn" id="btnCmpA"><svg class="ic"><use href="#i-file"/></svg>Report A</button>
             <span class="muted" id="cmpAName">—</span>
@@ -1212,9 +1186,9 @@
       </section>
 
       <section class="page" id="page-workplace">
-        <div class="page-head">
-          <div><h2>Workplace</h2><div class="desc">Identity, licensing, policy &amp; a managed baseline for standalone PCs</div></div>
-          <div class="spacer"></div>
+        <h1 class="verdict" id="vd-workplace" aria-live="polite">Reading how this PC is managed…</h1>
+        <div class="verdict-sub">
+          <span id="vs-workplace" role="status">Identity, licensing, policy and a managed baseline for standalone PCs.</span>
           <button class="btn" id="btnWpRefresh"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button>
         </div>
         <div class="tabs" id="wpTabs">
@@ -1279,7 +1253,7 @@
   <div class="modal">
     <h4 id="modalTitle"></h4>
     <p id="modalBody"></p>
-    <div id="modalDetails" style="display:none; font-family:var(--mono); font-size:11px; color:var(--text-3); background:var(--canvas); border:1px solid var(--border-1); border-radius:var(--r1); padding:8px 10px; margin-bottom:16px; white-space:pre-wrap; word-break:break-word"></div>
+    <div id="modalDetails" style="display:none; font-family:var(--mono); font-size:13px; color:var(--text-3); background:var(--canvas); border:1px solid var(--border-1); border-radius:var(--r1); padding:8px 10px; margin-bottom:16px; white-space:pre-wrap; word-break:break-word"></div>
     <div class="actions">
       <button class="btn" id="modalCancel">Cancel</button>
       <button class="btn danger solid" id="modalOk"></button>

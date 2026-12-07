@@ -192,14 +192,14 @@ body:not(.elevated) .admin-only { display: none !important; }
 .sev-passed { color: var(--ok); }
 
 /* square */
-.sev-urgent::before, .pill.bad::before, .vital.crit .dot, .toast.bad .t-dot, .tl-dot.crash,
+.sev-urgent::before, .pill.bad::before, .toast.bad .t-dot, .tl-dot.crash,
 .check.bad .icon::before, .dom-flag.bad::before, .live-v.bad::before {
   content: ""; flex: none; box-sizing: border-box;
   width: 12px; height: 12px; margin: 0 1px;
   background: var(--crit); border-radius: 2px;
 }
 /* triangle */
-.sev-look::before, .pill.warn::before, .vital.warn .dot, .tl-dot.hardware,
+.sev-look::before, .pill.warn::before, .tl-dot.hardware,
 .check.warn .icon::before, .dom-flag.warn::before, .live-v.warn::before {
   content: ""; flex: none; box-sizing: border-box;
   width: 14px; height: 12px;
@@ -208,14 +208,14 @@ body:not(.elevated) .admin-only { display: none !important; }
 }
 /* ring */
 .sev-note::before, .pill.unknown::before, .pill.unk::before, .pill.info::before,
-.vital.unk .dot, .toast.info .t-dot, .tl-dot.update, .tl-dot.info,
+.toast.info .t-dot, .tl-dot.update, .tl-dot.info,
 .check.unknown .icon::before {
   content: ""; flex: none; box-sizing: border-box;
   width: 11px; height: 11px; margin: 0 1.5px;
   border: 2px solid var(--unk); border-radius: 50%;
 }
 /* tick */
-.sev-passed::before, .pill.good::before, .vital.ok .dot, .toast.good .t-dot, .tl-dot.install,
+.sev-passed::before, .pill.good::before, .toast.good .t-dot, .tl-dot.install,
 .check.good .icon::before, .dom-flag.good::before {
   content: ""; flex: none; box-sizing: border-box;
   width: 14px; height: 12px;
@@ -408,10 +408,7 @@ body:not(.elevated) .admin-only { display: none !important; }
 .page:focus, .page:focus-visible { outline: none; }   /* focused by script after navigation; no ring round a whole page */
 @keyframes pageIn { from { opacity: 0; } to { opacity: 1; } }
 
-.page-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
-.page-head h2 { font-family: var(--font-display); font-size: 20px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; }
-.page-head .desc { color: var(--text-2); font-size: 14px; margin-top: 2px; }
-.page-head .spacer { flex: 1; }
+
 
 /* ============ Home: the verdict, the worklist, live readings ============ */
 .verdict {
@@ -423,7 +420,11 @@ body:not(.elevated) .admin-only { display: none !important; }
   margin: 8px 0 20px; color: var(--text-2);
 }
 .home-cols { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 28px 32px; }
-#page-home h2 { font-family: var(--font-display); font-size: 16px; line-height: 24px; font-weight: 600; }
+.home-side > h2, .uc-back > h2 { font-family: var(--font-display); font-size: 16px; line-height: 24px; font-weight: 600; }
+.verdict-sub > span:empty { display: none; }
+.verdict-sub .input.search { width: 260px; }
+.side-p { margin: 8px 0 28px; color: var(--text-2); user-select: text; }
+.side-ring { margin: 12px 0 28px; color: var(--text-2); }
 
 /* the one white surface: findings, worst first */
 .worklist {
@@ -444,6 +445,11 @@ body:not(.elevated) .admin-only { display: none !important; }
 .wl-main { flex: 1; min-width: 0; user-select: text; }
 .wl-title { font-size: 15px; line-height: 22px; font-weight: 600; color: var(--text-1); overflow-wrap: anywhere; }
 .wl-detail { color: var(--text-2); overflow-wrap: anywhere; }
+h2.wl-title { font-family: inherit; }
+.wl-meta { margin-left: 6px; font-size: 13px; font-weight: 400; color: var(--text-2); }
+.wl-sub { font-size: 13px; }
+/* a worklist that is not in the two-column layout is a plain block */
+:not(.home-cols) > .worklist { margin-bottom: 16px; }
 
 /* what passed: one quiet summary row, the full list behind "Show" */
 .wl-passed .wl-main { display: flex; flex-wrap: wrap; gap: 0 12px; line-height: 22px; }
@@ -485,19 +491,8 @@ body:not(.elevated) .admin-only { display: none !important; }
 .grid.cols-2 { grid-template-columns: 1fr 1fr; }
 .grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
 .grid.cols-4 { grid-template-columns: repeat(4, 1fr); }
-.grid.dash-mid { grid-template-columns: 340px 1fr 1fr; }
 @media (max-width: 1280px) { .grid.cols-4 { grid-template-columns: 1fr 1fr; } }
 
-/* ---- vitals strip: shape plus text, no tinted fill ---- */
-#vitals { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
-.vital {
-  display: inline-flex; align-items: center; gap: 8px;
-  font-size: 13px; color: var(--text-2);
-  background: var(--surface); border: 1px solid var(--border-1);
-  border-radius: var(--r1); padding: 5px 12px;
-}
-.vital b { color: var(--text-1); font-weight: 600; }
-.vital .dot { flex: none; }
 
 /* ---- stat cards (live view) ---- */
 .stat .label {
@@ -574,9 +569,6 @@ td .pill { white-space: nowrap; }   /* status words in table cells stay on one l
 .pill.bad { color: var(--crit); }
 .pill.unknown, .pill.unk, .pill.info { color: var(--text-2); }
 /* a status word beside a line of text that may wrap (Live view's health summary) */
-.sum-row { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; font-size: 13px; line-height: 20px; }
-.sum-row .pill { flex: none; }
-.sum-row > span:last-child { min-width: 0; }
 
 /* ---- inputs ---- */
 .input, select.input {
@@ -1000,9 +992,6 @@ tbody tr:hover .muted { color: var(--text-2); }
 #page-updates .verdict > span { display: block; }
 #page-updates .verdict-sub { margin-bottom: 12px; }
 #page-updates .uc-sources { margin-bottom: 20px; }
-#page-updates h2 { font-family: var(--font-display); font-size: 16px; line-height: 24px; font-weight: 600; }
-#page-updates h2.wl-title { font-family: inherit; font-size: 15px; line-height: 22px; }
-#page-updates .wl-passed h2.wl-title { font-size: 14px; }
 .uc-busy { color: var(--text-2); }
 .uc-busy .spin { width: 12px; height: 12px; margin: 0 1px; }
 .uc-items { list-style: none; }
@@ -1031,8 +1020,7 @@ tbody tr:hover .muted { color: var(--text-2); }
   .uc-items > li, .uc-more { margin-left: 20px; }
   .uc-apps { padding-left: 20px; }
 }
-.uc-side-p { margin: 8px 0 28px; color: var(--text-2); user-select: text; }
-.uc-side-p + .uc-side-link { display: inline-block; margin-top: -20px; font-size: 14px; font-weight: 600; }
+.side-p + .uc-side-link { display: inline-block; margin-top: -20px; font-size: 14px; font-weight: 600; }
 .uc-facts { grid-template-columns: 150px minmax(0, 1fr); margin: 8px 0 28px; }
 #ucMain[hidden], #ucHistory[hidden] { display: none; }
 .uc-back { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
@@ -1063,11 +1051,11 @@ tbody tr:hover .muted { color: var(--text-2); }
 /* A contrast theme replaces background colours, which is what the severity shapes, bars,
    the tab underline and the switches are drawn with. Redraw them in system colours. */
 @media (forced-colors: active) {
-  .sev::before, .pill::before, .vital .dot, .toast .t-dot, .tl-dot,
+  .sev::before, .pill::before, .toast .t-dot, .tl-dot,
   .check .icon::before, .dom-flag::before, .live-v::before {
     forced-color-adjust: none; background-color: CanvasText;
   }
-  .sev-note::before, .pill.unknown::before, .pill.unk::before, .pill.info::before, .vital.unk .dot,
+  .sev-note::before, .pill.unknown::before, .pill.unk::before, .pill.info::before,
   .toast.info .t-dot, .tl-dot.update, .tl-dot.info, .check.unknown .icon::before {
     background-color: transparent; border-color: CanvasText;
   }

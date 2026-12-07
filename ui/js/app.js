@@ -246,7 +246,6 @@ document.addEventListener("keydown", e => {
   const page = keyPage(e.key);
   if (page) showPage(page);
 });
-$("#dashAuditLink").onclick = () => showPage("health");
 $("#dashProcLink").onclick = () => showPage("processes");
 
 /* ================= theme & appearance ================= */
@@ -436,40 +435,24 @@ async function tickMetrics() {
     tbBattery.style.display = "";   // a span now — clearing the inline "none" is enough
     tbBatteryVal.textContent = `${m.battery.percent}%${m.battery.plugged ? " · mains" : ""}`;
   }
-  updateQuickVitals(m);
+  liveVerdict(m);
 }
 
-/* ---- vitals strip ---- */
-const vitalState = { quick: {}, audit: {} };
-function updateQuickVitals(m) {
-  const up = (Date.now() / 1000 - m.boot_time) / 86400;
-  vitalState.quick.uptime = { cls: up < 14 ? "ok" : "warn", html: `Uptime <b>${fmtDur(Date.now() / 1000 - m.boot_time)}</b>` };
-  if (m.sys_disk) {
-    const freePct = 100 - m.sys_disk.percent;
-    vitalState.quick.disk = {
-      cls: freePct >= 15 ? "ok" : freePct >= 8 ? "warn" : "crit",
-      html: `C: free <b>${fmtBytes(m.sys_disk.total - m.sys_disk.used)}</b>`,
-    };
-  }
-  vitalState.quick.ram = { cls: m.ram.percent < 85 ? "ok" : "warn", html: `Memory <b>${m.ram.percent.toFixed(0)}%</b>` };
-  renderVitals();
-}
-function setAuditVitals(h) {
-  const find = id => h.checks.find(c => c.id === id);
-  const map = [["av_rt", "Antivirus"], ["smart", "Disks"], ["updates", "Updates"], ["reboot", "Reboot"]];
-  for (const [id, label] of map) {
-    const c = find(id);
-    if (!c) continue;
-    const cls = { good: "ok", warn: "warn", bad: "crit", unknown: "unk" }[c.status];
-    const word = { good: "OK", warn: "attention", bad: "action needed", unknown: "unknown" }[c.status];
-    vitalState.audit[id] = { cls, html: `${esc(label)} <b>${word}</b>` };
-  }
-  renderVitals();
-}
-function renderVitals() {
-  const items = [...Object.values(vitalState.quick), ...Object.values(vitalState.audit)];
-  setHTML($("#vitals"), items.map(v =>
-    `<span class="vital ${v.cls}"><span class="dot"></span>${v.html}</span>`).join(""));
+/* ---- Live view's verdict ----
+   It names a state, never a moving number, and a new state must hold for five readings
+   before the sentence changes — so the live region speaks rarely and never flickers. */
+const LIVE_WORDS = {
+  cpu: "The processor is working hard.", ram: "Memory is almost full.",
+  disk: "Drive C: is almost full.", calm: "Nothing is working hard right now.",
+};
+let liveState = "", liveCand = "", liveHold = 0;
+function liveVerdict(m) {
+  const free = m.sys_disk ? 100 - m.sys_disk.percent : 100;
+  const now = m.cpu >= 85 ? "cpu" : m.ram.percent >= 90 ? "ram" : free < 8 ? "disk" : "calm";
+  if (now === liveCand) liveHold++; else { liveCand = now; liveHold = 1; }
+  if (liveState && (now === liveState || liveHold < 5)) return;
+  liveState = now;
+  setVerdict("dashboard", LIVE_WORDS[now]);
 }
 
 /* dashboard top processes */
@@ -486,40 +469,12 @@ async function refreshDashProcs() {
 }
 
 /* dashboard static cards */
-/* Live view's short list of the worst checks. Called wherever the audit is (re)read, so it
-   never sits stale beside a fresh score. */
-function renderDashHealth(h) {
-  const box = $("#dashHealthSummary");
-  if (!box || !h || !Array.isArray(h.checks)) return;
-  const worst = h.checks.filter(c => c.status === "bad").concat(h.checks.filter(c => c.status === "warn")).slice(0, 3);
-  box.className = "";
-  box.innerHTML = worst.length
-    ? worst.map(c => `<div class="sum-row">${pill(c.status === "bad" ? "bad" : "warn", c.status === "bad" ? "Fail" : "Warn")}<span>${esc(c.label)}</span></div>`).join("")
-    : `<div class="sum-row">${pill("good", "All clear")}<span>No failed checks</span></div>`;
-}
 async function loadDashboardStatic() {
   pollLoop(3000, refreshDashProcs);
 
-  api.get_health().then(h => {
-    setRing($("#dashRing"), h.score, h.grade);
-    setAuditVitals(h);
-    renderDashHealth(h);
-  }).catch(() => { $("#dashHealthSummary").className = ""; $("#dashHealthSummary").innerHTML = emptyState("bang", "Couldn't load health"); });
-
   api.get_inventory().then(inv => {
     $("#tbSub").textContent = `${inv.os.name ?? "Windows"} · build ${inv.os.build ?? "?"} · ${inv.system.manufacturer ?? ""} ${inv.system.model ?? ""}`;
-    const cpu = inv.cpus[0] || {};
-    const gpus = inv.gpus.filter(g => g.name && !/virtual|basic/i.test(g.name));
-    $("#dashGlance").innerHTML = [
-      ["Machine", `${inv.system.manufacturer ?? "—"} ${inv.system.model ?? ""}`],
-      ["OS", `${inv.os.name ?? "—"} (${inv.os.arch ?? "?"})`],
-      ["CPU", cpu.name ? `${cpu.name} — ${cpu.cores}C/${cpu.threads}T` : "—"],
-      ["Memory", `${fmtBytes(inv.ram_total)} · ${inv.ram_modules.length} module(s)`],
-      ["GPU", gpus.map(g => g.name).join(", ") || (inv.gpus[0]?.name ?? "—")],
-      ["BIOS", `${inv.bios.vendor ?? "—"} ${inv.bios.version ?? ""} (${inv.bios.date ?? "?"})`],
-      ["Domain", inv.system.domain ?? "—"],
-    ].map(([k, v]) => `<dt>${k}</dt><dd class="copy">${esc(v)}</dd>`).join("");
-  }).catch(() => { $("#dashGlance").innerHTML = `<dt class="muted">Couldn't load inventory</dt><dd></dd>`; });
+  }).catch(() => { /* the header keeps its placeholder */ });
 
   api.get_storage().then(st => {
     $("#dashVolumes").className = "";
@@ -532,7 +487,7 @@ function volBar(v, clickable = false) {
   const cls = v.percent >= 92 ? "bad" : v.percent >= 80 ? "warn" : "";
   const attrs = clickable ? ` class="vol-link" data-drive="${esc(v.letter)}" style="cursor:pointer"` : "";
   return `<div${attrs} style="margin-bottom:12px${clickable ? ";cursor:pointer" : ""}">
-    <div class="row" style="justify-content:space-between; margin-bottom:5px; font-size:12px">
+    <div class="row" style="justify-content:space-between; margin-bottom:5px; font-size:13px">
       <span class="strong" style="color:var(--text-1)">${esc(v.letter)}: ${esc(v.label || "")}</span>
       <span class="muted">${fmtBytes(v.free)} free of ${fmtBytes(v.size)}</span>
     </div>
@@ -613,6 +568,29 @@ const home = { loaded: false, run: null, health: null, error: "", passedOpen: fa
 const homeOwn = (table, key) => Object.hasOwn(table, key) ? table[key] : null;
 const homeCap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : "";
 const homeJoin = words => words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}` : (words[0] || "");
+
+/* ---- shared by every "verdict, then rows" page ---- */
+/* h1#vd-<page> is a live region, so it is only touched when the words change.
+   #vs-<page> is the quiet line beside the page's controls. */
+function setVerdict(page, text, note) {
+  const v = $(`#vd-${page}`), n = $(`#vs-${page}`);
+  if (v && text && v.textContent !== text) v.textContent = text;
+  if (n && note !== undefined && n.textContent !== note) n.textContent = note;
+}
+/* One finding. `btn` is HTML the caller built; everything else is text. */
+function wlRow(r) {
+  return `<div class="wl-row"><span class="sev sev-${r.sev}">${HOME_SEV_WORD[r.sev]}</span>`
+    + `<div class="wl-main"><h2 class="wl-title">${esc(r.title)}${r.meta ? ` <span class="wl-meta">${esc(r.meta)}</span>` : ""}</h2>`
+    + `${r.detail ? `<p class="wl-detail">${esc(r.detail)}</p>` : ""}${r.sub ? `<p class="wl-detail wl-sub copy">${esc(r.sub)}</p>` : ""}</div>`
+    + (r.btn || "") + `</div>`;
+}
+const WL_ORDER = { urgent: 0, look: 1, note: 2, passed: 3 };
+const wlSort = rows => rows.map((r, i) => [r, i]).sort((a, b) => WL_ORDER[a[0].sev] - WL_ORDER[b[0].sev] || a[1] - b[1]).map(x => x[0]);
+const wlSentence = s => { const t = String(s ?? "").trim(); return !t ? "" : /[.!?…]$/.test(t) ? t : t + "."; };
+function pcModelName(inv) {
+  const maker = String(inv?.system?.manufacturer ?? "").trim(), model = String(inv?.system?.model ?? "").trim();
+  return (model.toLowerCase().startsWith(maker.toLowerCase()) ? model : `${maker} ${model}`.trim()) || "This PC";
+}
 
 /* The Updates row. It only reports what the Updates page already found this session. */
 function homeUpdatesRow() {
@@ -754,11 +732,7 @@ function homeFacts(inv) {
 /* A re-check from Home refreshed the audit, so keep the other places that show it in step. */
 function homeShareHealth(h) {
   try {
-    if (loadedPages.has("health")) { loadHealth().catch(() => {}); return; }   // repaints both rings + the vitals
-    const ring = $("#dashRing");
-    if (ring) setRing(ring, h.score, h.grade);
-    setAuditVitals(h);
-    renderDashHealth(h);
+    if (loadedPages.has("health")) loadHealth().catch(() => {});
   } catch (_) { /* Home itself is already painted */ }
 }
 /* The Health audit page re-ran the audit → Home shows the same result. No-op before Home loads. */
@@ -856,7 +830,7 @@ function updateHomeLive(m) {
   const cpu = Number(m.cpu) || 0;
   text(el.hlCpu, `${cpu.toFixed(0)}%`);
   bar(el.hlCpuBar, cpu);
-  // thresholds below are the ones updateQuickVitals uses
+  // the same thresholds the old Live view strip used
   const ramPct = Number(m.ram.percent) || 0, ramTotal = m.ram.total / GB;
   const ramTotalText = Math.abs(ramTotal - Math.round(ramTotal)) <= 0.35 ? String(Math.round(ramTotal)) : ramTotal.toFixed(1);
   text(el.hlRam, `${ramPct.toFixed(0)}%, ${(m.ram.used / GB).toFixed(1)} of ${ramTotalText} GB`);
@@ -884,6 +858,7 @@ async function loadSystem(refresh = false) {
   if (refresh) body.innerHTML = `<div class="card"><div class="skel-block"><div class="skel"></div><div class="skel" style="width:80%"></div></div></div>`;
   const inv = await api.get_inventory(refresh);
   const cpu = inv.cpus[0] || {};
+  setVerdict("system", `${pcModelName(inv)}, running ${inv.os.name ?? "Windows"}${inv.ram_total ? ` with ${fmtBytes(inv.ram_total).replace(".0 ", " ")} of memory` : ""}.`);
   const kv = rows => `<dl class="kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd class="copy">${esc(v ?? "—")}</dd>`).join("")}</dl>`;
 
   body.innerHTML = `
@@ -944,6 +919,19 @@ async function loadStorage(refresh = false) {
   const body = $("#storageBody");
   if (refresh) body.innerHTML = `<div class="card"><div class="skel-block"><div class="skel"></div></div></div>`;
   const st = await api.get_storage(refresh);
+  {
+    const n = st.disks.length;
+    const bad = st.disks.filter(d => d.health && d.health !== "Healthy"), unk = st.disks.filter(d => !d.health);
+    const full = st.volumes.filter(v => v.percent >= 92);
+    const sys = st.volumes.find(v => /^c/i.test(v.letter || "")) || st.volumes[0];
+    const text = bad.length ? `${ucPlural(bad.length, "drive")} ${bad.length === 1 ? "reports" : "report"} a health problem: ${homeJoin(bad.map(d => d.name))}.`
+      : full.length ? `${homeJoin(full.map(v => `${v.letter}:`))} ${full.length === 1 ? "is" : "are"} almost full.`
+      : !n ? "No drives were found."
+      : unk.length === n ? `${ucPlural(n, "drive")} found. ${n === 1 ? "It does" : "They do"} not report ${n === 1 ? "its" : "their"} health.`
+      : unk.length ? `${n - unk.length} of ${n} drives report healthy. The rest do not report their health.`
+      : n === 1 ? "The drive reports healthy." : `All ${n} drives report healthy.`;
+    setVerdict("storage", text, sys ? `${sys.letter}: has ${fmtBytes(sys.free)} free of ${fmtBytes(sys.size)}.` : "");
+  }
 
   const smartChip = d => {
     if (!d.health) return pill("unknown", "Unknown");
@@ -963,7 +951,7 @@ async function loadStorage(refresh = false) {
         ${smartChip(d)}
       </div>
       <dl class="kv tight">
-        <dt>Serial</dt><dd class="mono copy" style="font-size:11px">${esc(d.serial || "—")}</dd>
+        <dt>Serial</dt><dd class="mono copy" style="font-size:13px">${esc(d.serial || "—")}</dd>
         <dt>Firmware</dt><dd class="copy">${esc(d.firmware || "—")}</dd>
         ${isAdmin ? `<dt>Temperature</dt><dd>${d.temp_c ? d.temp_c + " °C" : notRep}</dd>
         <dt>Wear</dt><dd>${d.wear_pct !== null && d.wear_pct !== undefined ? d.wear_pct + " %" : notRep}</dd>
@@ -973,17 +961,17 @@ async function loadStorage(refresh = false) {
   </div>
   <div class="card mt"><h3>Volumes</h3>${st.volumes.map(v => volBar(v)).join("")}</div>
   <div class="card mt admin-only"><h3>SMART attributes <span class="right"><button class="btn small" id="btnSmart">Show</button></span></h3>
-    <p class="muted" style="font-size:12.5px; line-height:1.5; margin-bottom:8px">
+    <p class="muted" style="font-size:13px; line-height:1.5; margin-bottom:8px">
       The raw drive self-monitoring counters — reallocated, pending and uncorrectable sectors are the
       early warning signs of a failing disk. Mostly SATA/ATA drives; NVMe rarely exposes them.</p>
     <div id="smartBody"></div></div>`;
   const smartBtn = $("#btnSmart");
   if (smartBtn) smartBtn.onclick = async () => {
-    $("#smartBody").innerHTML = `<div class="muted" style="font-size:12.5px">Reading SMART data…</div>`;
+    $("#smartBody").innerHTML = `<div class="muted" style="font-size:13px">Reading SMART data…</div>`;
     const s = await api.smart_attributes();
     if (!s || !s.disks) { $("#smartBody").innerHTML = emptyState("bang", "Couldn't read SMART data"); return; }
     const avail = s.disks.filter(d => d.available);
-    if (!avail.length) { $("#smartBody").innerHTML = `<div class="muted" style="font-size:12.5px">${esc(s.note || "No SMART attributes available (NVMe, or needs admin).")}</div>`; return; }
+    if (!avail.length) { $("#smartBody").innerHTML = `<div class="muted" style="font-size:13px">${esc(s.note || "No SMART attributes available (NVMe, or needs admin).")}</div>`; return; }
     $("#smartBody").innerHTML = avail.map(d => `
       <div style="margin-bottom:10px"><div class="strong" style="margin-bottom:4px">${esc(d.disk)}</div>
         <div class="table-wrap" style="max-height:260px"><table>
@@ -1082,7 +1070,7 @@ function squarify(items, X, Y, W, H) {
 function renderTreemap(el, items) {
   const W = el.clientWidth || 600, H = el.clientHeight || 380;
   const data = items.filter(i => i.size > 0);
-  if (!data.length) { el.innerHTML = `<div class="muted" style="padding:12px; font-size:12.5px">Nothing to map here.</div>`; return; }
+  if (!data.length) { el.innerHTML = `<div class="muted" style="padding:12px; font-size:13px">Nothing to map here.</div>`; return; }
   el.innerHTML = squarify(data, 0, 0, W, H).map(r => {
     const big = r.w > 54 && r.h > 26;
     const label = big ? `<div class="tl">${esc(r.it.name)}</div><div class="ts">${fmtBytes(r.it.size)}</div>` : "";
@@ -1106,9 +1094,9 @@ function renderAnList(r) {
     </div>`).join("") || emptyState("folder", "Empty folder");
 }
 async function renderAnTypes(path) {
-  $("#anTypes").innerHTML = `<div class="muted" style="font-size:12.5px"><span class="spin"></span> Scanning every file under here by type…</div>`;
+  $("#anTypes").innerHTML = `<div class="muted" style="font-size:13px"><span class="spin"></span> Scanning every file under here by type…</div>`;
   const r = await api.folder_types(path);
-  if (!r.ok) { $("#anTypes").innerHTML = `<div class="muted" style="font-size:12.5px">${esc(r.error)}</div>`; return; }
+  if (!r.ok) { $("#anTypes").innerHTML = `<div class="muted" style="font-size:13px">${esc(r.error)}</div>`; return; }
   const rows = r.types.concat(r.other > 0 ? [{ ext: "(other)", size: r.other, count: r.other_count }] : []);
   if (!rows.length) { $("#anTypes").innerHTML = emptyState("folder", "No files under here"); return; }
   const max = rows[0]?.size || 1;
@@ -1167,15 +1155,23 @@ $("#anPath").addEventListener("keydown", e => { if (e.key === "Enter") $("#btnAn
 async function loadNetwork() {
   const wrap = $("#netAdapters");
   const net = await api.get_network_info();
+  {
+    const ups = net.adapters.filter(a => a.status === "Up"), gw = ups.find(a => a.gateway);
+    const ssid = net.wifi && net.wifi.ssid;
+    setVerdict("network",
+      gw ? (ssid && /wi-?fi|wlan|wireless/i.test(`${gw.alias} ${gw.desc ?? ""}`) ? `Connected over Wi-Fi to ${ssid}.` : `Connected through ${gw.alias}.`)
+        : ups.length ? `${ups[0].alias} is up, but it has no gateway.` : "This PC is not connected to a network.",
+      gw ? `Address ${String(gw.ipv4 || "unknown").split(",")[0].trim()}, gateway ${String(gw.gateway).split(",")[0].trim()}.` : "Adapters, Wi-Fi and diagnostic tools.");
+  }
   const cards = net.adapters.filter(a => a.status === "Up" || a.ipv4).map(a => `
     <div class="card">
       <h3>${esc(a.alias)} <span class="right">${a.status === "Up" ? pill("good", "Up") : pill("unknown", esc(a.status ?? "Down"))}</span></h3>
       <dl class="kv tight">
         <dt>Adapter</dt><dd class="copy">${esc(a.desc ?? "—")}</dd>
-        <dt>IPv4</dt><dd class="mono copy" style="font-size:12px">${esc(a.ipv4 || "—")}</dd>
-        <dt>Gateway</dt><dd class="mono copy" style="font-size:12px">${esc(a.gateway || "—")}</dd>
-        <dt>DNS</dt><dd class="mono copy" style="font-size:12px">${esc(a.dns || "—")}</dd>
-        <dt>MAC</dt><dd class="mono copy" style="font-size:12px">${esc(a.mac ?? "—")}</dd>
+        <dt>IPv4</dt><dd class="mono copy" style="font-size:13px">${esc(a.ipv4 || "—")}</dd>
+        <dt>Gateway</dt><dd class="mono copy" style="font-size:13px">${esc(a.gateway || "—")}</dd>
+        <dt>DNS</dt><dd class="mono copy" style="font-size:13px">${esc(a.dns || "—")}</dd>
+        <dt>MAC</dt><dd class="mono copy" style="font-size:13px">${esc(a.mac ?? "—")}</dd>
         <dt>Link / DHCP</dt><dd>${esc(a.speed ?? "—")} · DHCP ${esc(String(a.dhcp ?? "?"))}</dd>
       </dl>
     </div>`);
@@ -1322,7 +1318,7 @@ async function loadShProfile() {
     <div class="dr"><span class="dk strong">${esc(p.interface)}</span><span class="dv">
       ${p.is_public ? pill("warn", "Public") : pill("good", esc(p.category))}
       ${p.is_public ? `<button class="btn small primary admin-only" style="margin-left:8px" data-mkpriv="${esc(p.interface)}">Set Private</button>` : ""}</span></div>
-    ${p.is_public ? `<div class="muted" style="font-size:11.5px; margin-top:4px">On Public, Windows hides this PC and blocks file/printer sharing &amp; discovery. If this is a home or work network, set it Private.</div>` : ""}
+    ${p.is_public ? `<div class="muted" style="font-size:13px; margin-top:4px">On Public, Windows hides this PC and blocks file/printer sharing &amp; discovery. If this is a home or work network, set it Private.</div>` : ""}
     </div>`).join("");
   $$("#shProfile [data-mkpriv]").forEach(b => b.onclick = async () => {
     if (!confirm("Set this network to Private? It enables network discovery and file/printer sharing on this connection.")) return;
@@ -1349,7 +1345,7 @@ async function loadShFirewall() {
       <thead><tr><th>Rule</th><th>Program / port</th><th>Scope</th><th></th></tr></thead><tbody>
       ${ib.rules.slice(0, 120).map(r => `<tr>
         <td class="strong" style="max-width:220px">${esc(r.name)}</td>
-        <td class="mono" style="max-width:260px; font-size:11px">${esc(r.program !== "Any" ? r.program : (r.proto + " " + r.port))}</td>
+        <td class="mono" style="max-width:260px; font-size:13px">${esc(r.program !== "Any" ? r.program : (r.proto + " " + r.port))}</td>
         <td>${r.public_any ? pill("info", "any / public") : esc(r.profiles)}</td>
         <td>${r.flags.length ? `<span title="${esc(r.flags.join("; "))}">${pill("warn", "review")}</span>` : ""}</td>
       </tr>`).join("")}</tbody></table></div>`;
@@ -1364,13 +1360,13 @@ async function loadShCreds() {
   const drives = (d && d.ok && d.drives.length)
     ? `<div class="dom-sec"><h4>Mapped drives${d.stale ? ` ${pill("warn", d.stale + " stale")}` : ""}</h4>${d.drives.map(x =>
         `<div class="dr"><span class="dk strong">${esc(x.local)} → ${esc(x.remote)}</span><span class="dv">${x.stale ? pill("warn", esc(x.status)) : pill("good", esc(x.status))}</span></div>`).join("")}</div>`
-    : `<div class="dom-sec"><h4>Mapped drives</h4><div class="muted" style="font-size:12px">No network drives mapped.</div></div>`;
+    : `<div class="dom-sec"><h4>Mapped drives</h4><div class="muted" style="font-size:13px">No network drives mapped.</div></div>`;
   const creds = (c && c.ok && c.credentials.length)
-    ? `<div class="dom-sec"><h4>Saved credentials (${c.total}) <span class="muted" style="font-size:11px">names only — no passwords are ever read</span></h4>
+    ? `<div class="dom-sec"><h4>Saved credentials (${c.total}) <span class="muted" style="font-size:13px">names only — no passwords are ever read</span></h4>
         <div class="table-wrap" style="max-height:260px"><table><thead><tr><th>Target</th><th>Type</th><th>User</th></tr></thead><tbody>
         ${c.credentials.map(x => `<tr><td class="copy" style="max-width:280px">${esc(x.display)}</td><td class="muted">${esc(x.type)}</td><td class="muted">${esc(x.user)}</td></tr>`).join("")}
         </tbody></table></div></div>`
-    : `<div class="dom-sec"><h4>Saved credentials</h4><div class="muted" style="font-size:12px">None stored.</div></div>`;
+    : `<div class="dom-sec"><h4>Saved credentials</h4><div class="muted" style="font-size:13px">None stored.</div></div>`;
   el.innerHTML = `<div class="dom-grid">${drives}${creds}</div>`;
 }
 async function loadShDns() {
@@ -1381,7 +1377,7 @@ async function loadShDns() {
   const dns = (d && d.ok)
     ? `<div class="dom-sec"><h4>DNS resolver cache (${d.total})</h4>
         <div class="table-wrap" style="max-height:280px"><table><thead><tr><th>Name</th><th>Data</th></tr></thead><tbody>
-        ${d.entries.map(e => `<tr><td class="copy" style="max-width:240px">${esc(e.name)}</td><td class="mono" style="max-width:240px; font-size:11px">${esc(e.data)}</td></tr>`).join("")}
+        ${d.entries.map(e => `<tr><td class="copy" style="max-width:240px">${esc(e.name)}</td><td class="mono" style="max-width:240px; font-size:13px">${esc(e.data)}</td></tr>`).join("")}
         </tbody></table></div></div>`
     : `<div class="dom-sec"><h4>DNS resolver cache</h4>${emptyState("check", "Cache empty")}</div>`;
   const win = (w && w.ok)
@@ -1396,7 +1392,7 @@ $("#btnBatteryReport").onclick = async () => {
   $("#powerReportBody").innerHTML = `<div class="row"><span class="spin"></span><span class="muted">Reading battery report…</span></div>`;
   const r = await api.battery_report().catch(() => null);
   if (!r || !r.ok) { $("#powerReportBody").innerHTML = `<div class="muted">Couldn't read the battery report.</div>`; return; }
-  if (!r.has_battery) { $("#powerReportBody").innerHTML = `<div class="muted" style="font-size:12.5px">${esc(r.message)}</div>`; return; }
+  if (!r.has_battery) { $("#powerReportBody").innerHTML = `<div class="muted" style="font-size:13px">${esc(r.message)}</div>`; return; }
   const wearLvl = r.wear_pct == null ? "info" : r.wear_pct >= 30 ? "warn" : "good";
   $("#powerReportBody").innerHTML = `<div class="dom-sec">
     ${r.wear_pct != null ? `<div class="dr"><span class="dk">Battery wear</span><span class="dv">${pill(wearLvl, r.wear_pct + "%")}</span></div>` : ""}
@@ -1417,7 +1413,7 @@ $("#btnEnergyReport").onclick = async () => {
     ${pill("info", (r.info || 0) + " info")}</div>`;
   const issues = r.issues.length ? `<div class="dom-sec">${r.issues.map(i =>
     `<div class="dom-flag ${i.level === "error" ? "bad" : "warn"}">${ico("bang")}<span>${esc(i.text)}</span></div>`).join("")}</div>`
-    : `<div class="muted" style="font-size:12px">No efficiency problems reported.</div>`;
+    : `<div class="muted" style="font-size:13px">No efficiency problems reported.</div>`;
   $("#powerReportBody").innerHTML = counts + issues;
 };
 $("#btnEnvAudit").onclick = async () => {
@@ -1428,14 +1424,14 @@ $("#btnEnvAudit").onclick = async () => {
     ? `<div class="dom-flag warn">${ico("bang")}<span>${r.problem_count} PATH entr${r.problem_count === 1 ? "y has" : "ies have"} a problem (highlighted below).</span></div>`
     : `<div class="dom-flag good">${ico("check")}<span>PATH is clean — every entry exists, no duplicates.</span></div>`;
   const rows = r.entries.map(e => `<div class="dr">
-    <span class="dk mono" style="font-size:11px; ${e.ok ? "" : "color:var(--warn)"}">${esc(e.value)}</span>
+    <span class="dk mono" style="font-size:13px; ${e.ok ? "" : "color:var(--warn)"}">${esc(e.value)}</span>
     <span class="dv">${e.ok ? `<span class="muted">${esc(e.scope)}</span>` : pill("warn", esc(e.problems.join(", ")))}</span></div>`).join("");
   const vw = r.var_warnings.length ? `<div class="dom-sec"><h4>Variables pointing at a missing folder</h4>${
-    r.var_warnings.map(v => `<div class="dr"><span class="dk strong">${esc(v.name)}</span><span class="dv mono" style="font-size:11px">${esc(v.value)}</span></div>`).join("")}</div>` : "";
+    r.var_warnings.map(v => `<div class="dr"><span class="dk strong">${esc(v.name)}</span><span class="dv mono" style="font-size:13px">${esc(v.value)}</span></div>`).join("")}</div>` : "";
   const clean = r.problem_count ? `<div class="row" style="margin-top:8px">
     <button class="btn small primary" data-clean-path="User">Clean User PATH</button>
     <button class="btn small ghost admin-only" data-clean-path="Machine">Clean Machine PATH</button>
-    <span class="muted" style="font-size:11px">Removes broken &amp; duplicate entries; backs up the prior value.</span></div>` : "";
+    <span class="muted" style="font-size:13px">Removes broken &amp; duplicate entries; backs up the prior value.</span></div>` : "";
   $("#envBody").innerHTML = head + `<div class="dom-sec" style="margin-top:8px">${rows}</div>` + vw + clean;
   $$("#envBody [data-clean-path]").forEach(b => b.onclick = async () => {
     if (!confirm("Remove broken and duplicate entries from this PATH? The prior value is backed up.")) return;
@@ -1450,9 +1446,9 @@ $("#btnRuntimes").onclick = async () => {
   const r = await api.runtimes_inventory().catch(() => null);
   if (!r || !r.ok) { $("#runtimesBody").innerHTML = `<div class="muted">Couldn't read runtimes.</div>`; return; }
   const list = (title, arr) => `<div class="dom-sec"><h4>${title}</h4>${
-    arr.length ? arr.map(x => `<div class="dr"><span class="dk strong">${esc(x)}</span></div>`).join("") : `<div class="muted" style="font-size:12px">None found.</div>`}</div>`;
+    arr.length ? arr.map(x => `<div class="dr"><span class="dk strong">${esc(x)}</span></div>`).join("") : `<div class="muted" style="font-size:13px">None found.</div>`}</div>`;
   const vc = `<div class="dom-sec"><h4>Visual C++ redistributables</h4>${
-    r.vcredist.length ? r.vcredist.map(v => `<div class="dr"><span class="dk">${esc(v.name)}</span><span class="dv mono">${esc(v.version)}</span></div>`).join("") : `<div class="muted" style="font-size:12px">None found.</div>`}</div>`;
+    r.vcredist.length ? r.vcredist.map(v => `<div class="dr"><span class="dk">${esc(v.name)}</span><span class="dv mono">${esc(v.version)}</span></div>`).join("") : `<div class="muted" style="font-size:13px">None found.</div>`}</div>`;
   $("#runtimesBody").innerHTML = `<div class="dom-grid">
     ${list(".NET Framework", r.dotnet_framework)}
     ${list(".NET (Core / 5+)", r.dotnet_core)}
@@ -1475,8 +1471,8 @@ $("#btnStorageDeep").onclick = async () => {
     ${r.reliability.map(x => `<div class="dr"><span class="dk strong">${esc(x.name)}</span><span class="dv">${
       x.wear != null ? `wear ${x.wear}% · ` : ""}${x.temp != null ? `${x.temp}°C · ` : ""}${x.read_err != null ? `rd-err ${x.read_err} · wr-err ${x.write_err}` : (x.wear == null ? "—" : "")}</span></div>`).join("")}</div>` : "";
   const vss = r.vss.length ? `<div class="dom-sec"><h4>Shadow-copy storage (System Restore)</h4>
-    ${r.vss.map(v => `<div class="dr"><span class="dk strong">${esc(v.volume)}</span><span class="dv mono" style="font-size:11px">used ${esc(v.used || "—")} / max ${esc(v.max || "—")}</span></div>`).join("")}</div>`
-    : (r.vss_needs_admin ? `<div class="dom-sec"><h4>Shadow-copy storage</h4><div class="muted" style="font-size:12px">Run as admin to see restore-point space usage.</div></div>` : "");
+    ${r.vss.map(v => `<div class="dr"><span class="dk strong">${esc(v.volume)}</span><span class="dv mono" style="font-size:13px">used ${esc(v.used || "—")} / max ${esc(v.max || "—")}</span></div>`).join("")}</div>`
+    : (r.vss_needs_admin ? `<div class="dom-sec"><h4>Shadow-copy storage</h4><div class="muted" style="font-size:13px">Run as admin to see restore-point space usage.</div></div>` : "");
   $("#storageDeepBody").innerHTML = `<div class="dom-grid">${top}${spaces}${rel}${vss}</div>`;
 };
 $("#btnAudioCheck").onclick = async () => {
@@ -1544,7 +1540,7 @@ function renderDomain(r) {
     rd.nameservers && rd.nameservers.length ? domRow("Nameservers",
       `<span class="mono">${esc(rd.nameservers.slice(0, 4).join("\n"))}</span>`) : "",
   ]) : sec("Registration · WHOIS", [
-    `<div class="muted" style="font-size:12px">${esc(r.rdap_error || "No registration data.")}</div>`]);
+    `<div class="muted" style="font-size:13px">${esc(r.rdap_error || "No registration data.")}</div>`]);
 
   // DNS
   const d = r.dns || {};
@@ -1602,10 +1598,10 @@ function renderDomain(r) {
       domRow("Report", `<a href="${esc(vt.link)}" class="lnk" data-ext="1">Open on VirusTotal</a>`),
     ]);
   } else if (vt && vt.error) {
-    rep = sec("Reputation · VirusTotal", [`<div class="muted" style="font-size:12px">${esc(vt.error)}</div>`]);
+    rep = sec("Reputation · VirusTotal", [`<div class="muted" style="font-size:13px">${esc(vt.error)}</div>`]);
   } else if (vt == null) {
     rep = sec("Reputation · VirusTotal", [
-      `<div class="muted" style="font-size:12px">Add a VirusTotal API key in Security → VirusTotal to include domain reputation here.</div>`]);
+      `<div class="muted" style="font-size:13px">Add a VirusTotal API key in Security → VirusTotal to include domain reputation here.</div>`]);
   }
 
   return `${verdict}<div class="dom-grid">${whois}${dns}${hosting}${tls}${rep}</div>`;
@@ -1657,7 +1653,7 @@ async function runUrlUnmask() {
         : h.js_redirect ? `<span class="muted"> ⟳ JavaScript redirect (not followed)</span>`
         : h.error ? `<span style="color:var(--crit)">${esc(h.error)}</span>` : "";
       return `<div class="dr"><span class="dk">${i + 1}${h.status ? " · " + h.status : ""}</span>
-        <span class="dv mono" style="font-size:11.5px; word-break:break-all">${esc(h.url)} ${tag}${extra}</span></div>`;
+        <span class="dv mono" style="font-size:13px; word-break:break-all">${esc(h.url)} ${tag}${extra}</span></div>`;
     }).join("");
     $("#urlResult").innerHTML = `<div class="dom-verdict">${flags}</div>
       <div class="dom-sec"><h4>Redirect chain (${r.hop_count} hop${r.hop_count === 1 ? "" : "s"})</h4>${chain}</div>`;
@@ -1685,19 +1681,19 @@ $("#btnWifiScan").onclick = async () => {
   }
   const cong = r.congestion_24 || {};
   const congLine = (cong[1] || cong[6] || cong[11])
-    ? `<div class="muted" style="font-size:11.5px; margin-bottom:8px">2.4 GHz congestion — ch 1: ${cong[1] || 0} · ch 6: ${cong[6] || 0} · ch 11: ${cong[11] || 0} networks (use the least busy of 1/6/11)</div>`
+    ? `<div class="muted" style="font-size:13px; margin-bottom:8px">2.4 GHz congestion — ch 1: ${cong[1] || 0} · ch 6: ${cong[6] || 0} · ch 11: ${cong[11] || 0} networks (use the least busy of 1/6/11)</div>`
     : "";
   const cur = r.current;
   const curLine = cur ? `<div class="dom-flag good" style="margin-bottom:10px">${ico("check")}<span>Connected to <b>${esc(cur.ssid || "?")}</b> · ${esc(cur.signal || "")} · ${esc(cur.band || "")} ch ${esc(cur.channel || "?")} · ${esc(cur.rx || "?")}/${esc(cur.tx || "?")} Mbps</span></div>` : "";
   $("#wifiBody").innerHTML = curLine + congLine + `<div class="table-wrap" style="max-height:340px"><table>
     <thead><tr><th>Network</th><th>Signal</th><th>Band</th><th>Ch</th><th>Radio</th><th>Security</th></tr></thead><tbody>
     ${r.aps.map(a => `<tr>
-      <td class="strong">${esc(a.ssid)}<div class="muted mono" style="font-size:10.5px">${esc(a.bssid)}</div></td>
+      <td class="strong">${esc(a.ssid)}<div class="muted mono" style="font-size:13px">${esc(a.bssid)}</div></td>
       <td>${signalBars(a.signal)}</td>
       <td class="muted">${esc(a.band || "—")}</td>
       <td class="mono">${esc(a.channel ?? "—")}</td>
-      <td class="muted" style="font-size:11px">${esc(a.radio || "")}</td>
-      <td class="muted" style="font-size:11px">${esc(a.auth || "")}</td>
+      <td class="muted" style="font-size:13px">${esc(a.radio || "")}</td>
+      <td class="muted" style="font-size:13px">${esc(a.auth || "")}</td>
     </tr>`).join("")}</tbody></table></div>`;
 };
 
@@ -1713,6 +1709,11 @@ async function refreshProcs() {
   try { procData = await api.get_processes(); renderProcs(); } catch { /* closing */ }
 }
 function renderProcs() {
+  {
+    const top = procData.reduce((m, p) => (!m || p.cpu > m.cpu ? p : m), null);
+    setVerdict("processes", !procData.length ? "No processes could be read."
+      : `${ucPlural(procData.length, "process", "processes")} running. ${top && top.cpu >= 25 ? `${top.name} is using ${Math.round(top.cpu)}% of the processor.` : "Nothing is using much of the processor."}`);
+  }
   const q = $("#procSearch").value.trim().toLowerCase();
   const { key, dir } = procSort;
   const rows = procData
@@ -1776,7 +1777,10 @@ async function switchSw(kind) {
     swCache[kind] = await { installed: api.get_installed, startup: api.get_startup,
                             services: api.get_services, hotfixes: api.get_hotfixes,
                             tasks: api.get_scheduled_tasks, extensions: api.get_extensions }[kind]();
-    if (kind === "installed") $("#cntInstalled").textContent = swCache[kind].length;
+    if (kind === "installed") {
+      $("#cntInstalled").textContent = swCache[kind].length;
+      setVerdict("software", `${ucPlural(swCache[kind].length, "app")} ${swCache[kind].length === 1 ? "is" : "are"} installed.`);
+    }
   }
   renderSw();
 }
@@ -1792,7 +1796,7 @@ function renderSw() {
       data.map(a => `<tr><td class="strong copy">${esc(a.name)}</td><td class="mono">${esc(a.version)}</td>
         <td>${esc(a.publisher)}</td><td>${esc(a.installed)}</td><td class="num">${a.size ? fmtBytes(a.size) : "—"}</td></tr>`).join(""));
   } else if (curSw === "startup") {
-    const impactPill = i => i === "High" ? pill("warn", "High") : i === "Medium" ? pill("info", "Medium") : `<span class="muted" style="font-size:11px">Low</span>`;
+    const impactPill = i => i === "High" ? pill("warn", "High") : i === "Medium" ? pill("info", "Medium") : `<span class="muted" style="font-size:13px">Low</span>`;
     $("#swBody").innerHTML = tbl(`<th>Name</th><th>State</th><th>Impact (est.)</th><th>Command</th><th>Source</th>`,
       data.map(s => `<tr><td class="strong copy">${esc(s.name)}</td>
         <td>${s.enabled === false ? pill("unknown", "Disabled") : pill("good", "Enabled")}</td>
@@ -2194,8 +2198,8 @@ function ucSide() {
         <dt>Windows last checked</dt><dd>${esc(w.last_search || "—")}</dd>
         <dt>Last install</dt><dd>${esc(w.last_install || "—")}</dd></dl>`
     : "";
-  return `<h2>Coverage</h2><p class="uc-side-p">${esc(cover.join(" "))}</p>${facts}
-    <h2>History and health</h2><p class="uc-side-p">Recent installs with their error codes explained, and the health of the update services.</p>
+  return `<h2>Coverage</h2><p class="side-p">${esc(cover.join(" "))}</p>${facts}
+    <h2>History and health</h2><p class="side-p">Recent installs with their error codes explained, and the health of the update services.</p>
     <button class="uc-kb uc-side-link" data-uc-act="history">Open history and health</button>`;
 }
 
@@ -2447,35 +2451,33 @@ const FIX_ACTIONS = {
   diskfree: { label: "Analyze disk space", page: "storage" },
 };
 async function loadHealth(refresh = false) {
-  if (refresh) $("#healthChecks").innerHTML = `<div class="card"><div class="skel-block"><div class="skel"></div><div class="skel" style="width:85%"></div></div></div>`;
+  if (refresh) $("#healthChecks").innerHTML = `<div class="skel-block"><div class="skel"></div><div class="skel" style="width:85%"></div></div>`;
   const h = await api.get_health(refresh);
   setRing($("#healthRing"), h.score, h.grade);
-  setRing($("#dashRing"), h.score, h.grade);
-  setAuditVitals(h);
-  renderDashHealth(h);
   homeAdoptHealth(h);   // Home lists the same audit
-  $("#healthMeta").textContent = `Audited ${h.generated}${h.is_admin ? " · elevated" : " · standard user"}`;
-
-  const iconFor = { good: "check", warn: "bang", bad: "x", unknown: "q" };
-  const cats = ["Security", "Maintenance", "Resources"];
-  $("#healthChecks").innerHTML = cats.map(cat => {
-    const checks = h.checks.filter(c => (c.category || "Security") === cat);
-    if (!checks.length) return "";
-    return `<div class="card" style="margin-bottom:12px"><h3>${cat}</h3>` + checks.map(c => {
-      const fix = c.status !== "good" && c.status !== "unknown" ? FIX_ACTIONS[c.id] : null;
-      return `
-      <div class="check ${c.status}" title="Weight in overall score: ${c.weight}">
-        <div class="icon">${ico(iconFor[c.status], "ic")}</div>
-        <div class="body">
-          <div class="title">${esc(c.label)} ${c.status !== "good" ? pill(c.status === "bad" ? "bad" : c.status === "warn" ? "warn" : "unknown", { warn: "Warn", bad: "Fail", unknown: "N/A" }[c.status]) : ""}</div>
-          <div class="detail">${esc(c.detail)}</div>
-          ${fix ? `<div class="fix"><button class="btn small" data-fix="${esc(c.id)}">${esc(fix.label)}${ico("chev", "ic sm")}</button></div>` : ""}
-        </div>
-      </div>`;
-    }).join("") + `</div>`;
-  }).join("") + (!h.is_admin ? `<div class="card">
-      <div class="row">${ico("shield")}
-      <div style="flex:1; font-size:12.5px" class="muted">Checks marked N/A need elevation (BitLocker, TPM, Secure Boot, SMART counters). Use <b>Run as admin</b> in the title bar.</div></div></div>` : "");
+  {
+    const n = st => h.checks.filter(c => c.status === st).length;
+    const F = n("bad"), W = n("warn"), U = n("unknown"), T = h.checks.length;
+    const text = F ? `${ucPlural(F, "check")} failed${W ? ` and ${W} ${W === 1 ? "needs" : "need"} a look` : ""}.`
+      : W ? `${ucPlural(W, "check")} ${W === 1 ? "needs" : "need"} a look. Nothing failed.`
+      : !T ? "None of the checks could be read."
+      : U ? `Nothing needs attention, but ${U} of ${ucPlural(T, "check")} could not be read.`
+      : `All ${ucPlural(T, "check")} passed.`;
+    const at = /\d\d:\d\d$/.test(h.generated || "") ? ` at ${h.generated.slice(-5)}` : "";
+    setVerdict("health", text, `Checked${at} as ${h.is_admin ? "an administrator" : "a standard user"}.`);
+    $("#healthMeta").textContent = `Score ${h.score} out of 100, grade ${h.grade}.`;
+  }
+  const sevOf = { bad: "urgent", warn: "look", unknown: "note", good: "passed" };
+  const rows = wlSort(h.checks.map(c => {
+    const fix = c.status !== "good" && c.status !== "unknown" ? FIX_ACTIONS[c.id] : null;
+    return {
+      sev: sevOf[c.status] || "note", title: c.label, meta: c.category || "Security", detail: c.detail,
+      btn: fix ? `<button class="btn" data-fix="${esc(c.id)}">${esc(fix.label)}</button>` : "",
+    };
+  }));
+  const needAdmin = !h.is_admin && h.checks.some(c => c.status === "unknown");
+  $("#healthChecks").innerHTML = (rows.map(wlRow).join("") || homeEmptyHtml("Nothing to show", "None of the checks returned a reading. Press Check again to retry."))
+    + (needAdmin ? `<div class="wl-row"><span class="sev sev-note">Note</span><div class="wl-main"><p class="wl-detail">Device encryption, the TPM chip, Secure Boot and the drive health counters can only be read as an administrator. Use Run as admin at the top of the window.</p></div></div>` : "");
 }
 $("#healthChecks").addEventListener("click", e => {
   const b = e.target.closest("[data-fix]");
@@ -2492,18 +2494,25 @@ const evHidden = new Set();
 let evData = null;
 async function loadEvents() {
   $("#evBody").innerHTML = `<tr><td colspan="6"><div class="skel"></div></td></tr>`;
-  $("#evSummaryBody").innerHTML = `<div class="card"><div class="skel-block"><div class="skel"></div><div class="skel" style="width:80%"></div></div></div>`;
+  $("#evSummaryBody").innerHTML = `<div class="worklist"><div class="skel-block"><div class="skel"></div><div class="skel" style="width:80%"></div></div></div>`;
   evData = await api.get_events(+$("#evDays").value);
   $("#evcCrit").textContent = evData.counts.critical ?? 0;
   $("#evcErr").textContent = evData.counts.error ?? 0;
   $("#evcWarn").textContent = evData.counts.warning ?? 0;
+  {
+    const c = evData.counts, days = +$("#evDays").value, span = days === 1 ? "the last 24 hours" : `the last ${days} days`;
+    const parts = [c.critical ? ucPlural(c.critical, "critical event") : "", c.error ? ucPlural(c.error, "error") : "",
+      c.warning ? ucPlural(c.warning, "warning") : ""].filter(Boolean);
+    setVerdict("events", parts.length ? `${homeCap(homeJoin(parts))} in ${span}.` : `No errors or warnings in ${span}.`,
+      parts.length ? "Grouped by cause, the ones worth a look first. Known-harmless ones are marked Note." : "Errors, warnings and crash history.");
+  }
   renderEvents();
   renderEventSummary();
 }
 function renderEvents() {
   if (!evData) return;
   const note = evData.truncated
-    ? `<tr><td colspan="6" class="muted" style="font-size:11.5px">Showing the newest ${evData.events.length} events — the busiest sources may go back further than ${esc(evData.oldest ?? "")}.</td></tr>`
+    ? `<tr><td colspan="6" class="muted" style="font-size:13px">Showing the newest ${evData.events.length} events — the busiest sources may go back further than ${esc(evData.oldest ?? "")}.</td></tr>`
     : "";
   const rows = evData.events.filter(e => !evHidden.has(e.level));
   $("#evBody").innerHTML = note + rows.map(e => `
@@ -2569,7 +2578,7 @@ async function loadBoot() {
     ${last.degraded ? `<div class="dom-flag warn" style="margin-top:10px">${ico("bang")}<span>Windows flagged this boot as slower than usual.</span></div>` : ""}
   </div>` : `<div class="card" style="margin-bottom:12px">${emptyState("check", "No boot-timing events recorded yet")}</div>`;
   const deg = (r.degraders && r.degraders.length) ? `<div class="card" style="margin-bottom:12px">
-    <h3>What slowed boot down <span class="right muted" style="font-size:11px">named by Windows, worst first</span></h3>
+    <h3>What slowed boot down <span class="right muted" style="font-size:13px">named by Windows, worst first</span></h3>
     <div class="table-wrap" style="max-height:300px"><table>
       <thead><tr><th>Type</th><th>Name</th><th class="num">Added</th><th>When</th></tr></thead><tbody>
       ${r.degraders.map(d => `<tr><td>${pill(d.kind === "Driver" || d.kind === "Device" ? "warn" : "info", d.kind)}</td>
@@ -2671,20 +2680,14 @@ function renderEventSummary() {
     b.count - a.count);
 
   window._evSummaryActions = rows.map(r => r.kb?.action?.run || null);
-  $("#evSummaryBody").innerHTML = rows.length ? `<div class="card">` + rows.map((g, i) => `
-    <div class="check ${g.kb?.benign ? "unknown" : g.level === "warning" ? "warn" : "bad"}">
-      <div class="icon">${ico(g.kb?.benign ? "check" : g.level === "warning" ? "bang" : "x")}</div>
-      <div class="body">
-        <div class="title">${esc(g.kb?.title || g.source)}
-          <span class="muted" style="font-weight:400; font-size:11.5px">${esc(g.source)} · ID ${g.id}</span>
-          ${pill(g.kb?.benign ? "unknown" : g.level === "warning" ? "warn" : "bad", `×${g.count}`)}
-        </div>
-        <div class="detail">${esc(g.kb?.advice || "No specific guidance for this source — review the raw log entry below.")}</div>
-        <div class="detail muted" style="font-size:11.5px; margin-top:3px">Last ${esc(g.last)} — ${esc((g.sample || "").slice(0, 140))}</div>
-        ${g.kb?.action ? `<div class="fix"><button class="btn small" data-evact="${i}">${esc(g.kb.action.label)}${ico("chev", "ic sm")}</button></div>` : ""}
-      </div>
-    </div>`).join("") + `</div>`
-    : `<div class="card">${emptyState("check", "No errors or warnings in this period")}</div>`;
+  $("#evSummaryBody").innerHTML = `<div class="worklist">` + (rows.length ? rows.map((g, i) => wlRow({
+    sev: g.kb?.benign ? "note" : g.level === "critical" ? "urgent" : "look",
+    title: g.kb?.title || g.source,
+    meta: `${g.source}, ID ${g.id}, ${g.count === 1 ? "once" : `${g.count} times`}`,
+    detail: g.kb?.advice || "There is no specific guidance for this source. Read the entry in the raw log.",
+    sub: `Last at ${g.last}: ${(g.sample || "").slice(0, 140)}`,
+    btn: g.kb?.action ? `<button class="btn" data-evact="${i}">${esc(g.kb.action.label)}</button>` : "",
+  })).join("") : homeEmptyHtml("No errors or warnings in this period", "Nothing in the Windows event log needs a look.")) + `</div>`;
 }
 $("#evSummaryBody").addEventListener("click", e => {
   const b = e.target.closest("[data-evact]");
@@ -2698,7 +2701,7 @@ async function loadCrashes() {
         <thead><tr><th>Time</th><th>Stop code</th><th>Name</th><th>Dump</th></tr></thead><tbody>
         ${c.bugchecks.map(b => `<tr><td class="mono">${esc(b.time)}</td>
           <td class="mono copy">${esc(b.hex || b.code)}</td>
-          <td class="mono" style="font-size:11px">${esc(b.name || "—")}</td>
+          <td class="mono" style="font-size:13px">${esc(b.name || "—")}</td>
           <td class="mono copy">${esc(b.dump)}</td></tr>`).join("")}
         </tbody></table></div>`
     : emptyState("check", "No blue screens in the last 90 days");
@@ -2706,7 +2709,7 @@ async function loadCrashes() {
     ? `<div class="table-wrap mt" style="max-height:180px"><table>
         <thead><tr><th>Time</th><th>Stop code</th><th>Name</th></tr></thead><tbody>
         ${c.kernel_power.map(k => `<tr><td class="mono">${esc(k.time)}</td>
-          <td class="mono copy">${esc(k.hex)}</td><td class="mono" style="font-size:11px">${esc(k.name || "—")}</td></tr>`).join("")}
+          <td class="mono copy">${esc(k.hex)}</td><td class="mono" style="font-size:13px">${esc(k.name || "—")}</td></tr>`).join("")}
         </tbody></table></div>`
     : "";
   const dumps = c.minidumps.length
@@ -2719,7 +2722,7 @@ async function loadCrashes() {
   const md = await api.analyze_minidumps().catch(() => null);
   const suspects = (md && md.ok) ? [...new Set(md.dumps.flatMap(d => d.suspect_drivers || []))] : [];
   const mdumpBlock = suspects.length
-    ? `<div class="mt"><div class="muted" style="font-size:12px; margin-bottom:4px">Third-party drivers loaded in the crash dumps — the usual BSOD suspects:</div>
+    ? `<div class="mt"><div class="muted" style="font-size:13px; margin-bottom:4px">Third-party drivers loaded in the crash dumps — the usual BSOD suspects:</div>
         <div style="display:flex; flex-wrap:wrap; gap:4px">${suspects.map(s => pill("warn", esc(s))).join("")}</div></div>`
     : "";
   const apps = c.app_crashes.length
@@ -2734,7 +2737,7 @@ async function loadCrashes() {
     <div class="grid cols-2">
       <div class="card"><h3>Blue screens (90 days) <span class="right">${c.bugchecks.length ? pill("bad", c.bugchecks.length + " bugcheck(s)") : pill("good", "None")}</span></h3>${bsod}${dumps}${mdumpBlock}</div>
       <div class="card"><h3>Unexpected power loss <span class="right">${c.dirty_shutdowns ? pill("warn", c.dirty_shutdowns + " event(s)") : pill("good", "None")}</span></h3>
-        <p class="muted" style="font-size:12.5px; line-height:1.5">Kernel-Power 41 events — the machine lost power or hung without a clean shutdown. Frequent occurrences point at PSU, sleep/firmware or forced power-offs.${(c.kernel_power || []).length ? " The events below carried a Stop code — a blue screen, not just a power cut." : ""}</p>${kpower}</div>
+        <p class="muted" style="font-size:13px; line-height:1.5">Kernel-Power 41 events — the machine lost power or hung without a clean shutdown. Frequent occurrences point at PSU, sleep/firmware or forced power-offs.${(c.kernel_power || []).length ? " The events below carried a Stop code — a blue screen, not just a power cut." : ""}</p>${kpower}</div>
     </div>
     <div class="card mt"><h3>Application crashes, grouped (90 days)</h3>${apps}</div>`;
   const openDumps = $("#btnOpenDumps");
@@ -2744,22 +2747,22 @@ async function loadCrashes() {
 /* ================= DEVICES page ================= */
 async function loadDevices() {
   api.get_problem_devices().then(d => {
-    const list = d.problems.length
-      ? d.problems.map(p => `
-        <div class="check bad">
-          <div class="icon">${ico("bang")}</div>
-          <div class="body">
-            <div class="title">${esc(p.name)} ${pill("bad", "Code " + p.code)}</div>
-            <div class="detail">${esc(p.meaning)} · class ${esc(p.class)}</div>
-            <div class="detail mono copy" style="font-size:11px">${esc(p.device_id)}</div>
-          </div>
-        </div>`).join("")
-      : emptyState("check", "Every device reports healthy", `${d.total_devices ?? "?"} devices enumerated`);
-    $("#devBody").innerHTML = `<div class="card">
-      <h3>Problem devices <span class="right">${d.problems.length ? pill("bad", d.problems.length + " issue(s)") : pill("good", "All clear")}</span></h3>${list}</div>`;
-  }).catch(() => { $("#devBody").innerHTML = `<div class="card">${emptyState("bang", "Couldn't load devices")}</div>`; });
+    const n = d.problems.length;
+    setVerdict("devices", n ? `${ucPlural(n, "device")} ${n === 1 ? "has" : "have"} a driver problem.`
+      : `Every device is working${d.total_devices ? `: ${d.total_devices} checked` : ""}.`);
+    $("#devBody").innerHTML = `<div class="worklist">` + (n
+      ? d.problems.map(p => wlRow({
+        sev: "look", title: p.name, meta: `Code ${p.code}`,
+        detail: `${wlSentence(p.meaning)} Device class: ${p.class || "unknown"}.`, sub: p.device_id,
+      })).join("")
+      : homeEmptyHtml("Every device reports healthy", `${d.total_devices ?? "?"} devices checked.`)) + `</div>`;
+  }).catch(() => {
+    setVerdict("devices", "The devices could not be read.");
+    $("#devBody").innerHTML = `<div class="worklist">${homeEmptyHtml("The devices could not be read", "Press Refresh to try again.")}</div>`;
+  });
   api.printer_doctor().then(p => {
     const spoolerOk = p.spooler === "Running";
+    setVerdict("devices", "", `${ucPlural(p.printers.length, "printer")} installed. The print spooler is ${spoolerOk ? "running" : String(p.spooler || "not running").toLowerCase()}.`);
     const banner = (p.flags || []).map(f => {
       const i = f.level === "good" ? "check" : f.level === "warn" ? "bang" : "q";
       return `<div class="dom-flag ${esc(f.level)}">${ico(i)}<span>${esc(f.text)}</span></div>`;
@@ -2767,8 +2770,8 @@ async function loadDevices() {
     const printers = p.printers.length ? `<div class="table-wrap" style="max-height:none"><table>
       <thead><tr><th>Printer</th><th>Status</th><th>Address</th><th>Driver</th><th></th></tr></thead><tbody>
       ${p.printers.map((x, i) => `<tr>
-        <td class="strong copy">${esc(x.name)}${x.default ? ` <span class="muted" style="font-size:11px">· default</span>` : ""}
-          ${x.issues.length ? `<div class="muted" style="font-size:11px">${esc(x.issues.join(" · "))}</div>` : ""}</td>
+        <td class="strong copy">${esc(x.name)}${x.default ? ` <span class="muted" style="font-size:13px">· default</span>` : ""}
+          ${x.issues.length ? `<div class="muted" style="font-size:13px">${esc(x.issues.join(" · "))}</div>` : ""}</td>
         <td>${x.offline ? pill("warn", "Offline") : x.reachable === false ? pill("bad", "Unreachable") : x.status === "Idle" ? pill("good", "Idle") : pill("info", esc(x.status))}</td>
         <td class="mono">${esc(x.host || x.port)}</td><td class="muted">${esc(x.driver || "")}</td>
         <td style="white-space:nowrap">${x.offline ? `<button class="btn ghost small" data-prn-online="${esc(x.name)}">Bring online</button>` : ""}
@@ -2814,9 +2817,9 @@ async function loadDevices() {
         ${d.drivers.map(x => `<tr>
           <td class="strong copy">${esc(x.device)}</td><td>${esc(x.provider)}</td>
           <td class="mono copy">${esc(x.version)}</td><td class="mono">${esc(x.date ?? "—")}</td>
-          <td>${flag(x)}</td><td class="mono copy" style="font-size:11px">${esc(x.inf)}</td></tr>`).join("")}
+          <td>${flag(x)}</td><td class="mono copy" style="font-size:13px">${esc(x.inf)}</td></tr>`).join("")}
         </tbody></table></div>
-        <p class="muted" style="font-size:11.5px; margin-top:8px">Duplicates mean a device has more than one
+        <p class="muted" style="font-size:13px; margin-top:8px">Duplicates mean a device has more than one
         driver version staged. To remove a stale one: <span class="mono copy">pnputil /delete-driver &lt;inf&gt;</span>
         from an elevated prompt — only after confirming the newer version works.</p>`
       : emptyState("check", "No third-party drivers found")}
@@ -2824,7 +2827,7 @@ async function loadDevices() {
   }).catch(() => { $("#drvBody").innerHTML = `<div class="card">${emptyState("bang", "Couldn't load drivers")}</div>`; });
   api.get_usb_history().then(u => {
     $("#usbBody").innerHTML = `<div class="card">
-      <h3>USB device history (${u.count}) <span class="right muted" style="font-size:11px">every USB device ever connected</span></h3>
+      <h3>USB device history (${u.count}) <span class="right muted" style="font-size:13px">every USB device ever connected</span></h3>
       ${u.devices.length ? `<div class="table-wrap" style="max-height:300px"><table>
         <thead><tr><th>Device</th><th>Type</th><th>Serial</th></tr></thead><tbody>
         ${u.devices.map(d => `<tr><td class="strong copy">${esc(d.name)}</td><td>${esc(d.kind)}</td>
@@ -2843,7 +2846,7 @@ async function loadToolbox() {
     <div class="tool-card" data-tool="${t.id}">
       <div class="t-name">${ico("wrench", "ic sm")}${esc(t.label)}</div>
       <div class="t-note">${esc(t.note)}</div>
-      <div class="t-note" style="font-size:11px; opacity:0.8; min-height:0; margin-top:-4px">
+      <div class="t-note" style="font-size:13px; opacity:0.8; min-height:0; margin-top:-4px">
         <span class="muted" title="${esc(t.where)}">${esc(t.where)}</span>
       </div>
       <button class="btn small" data-run="${t.id}" data-where="${esc(t.where)}">Run</button>
@@ -2863,25 +2866,25 @@ async function loadRestoreCard() {
     <thead><tr><th>Created</th><th>Description</th><th>Type</th></tr></thead><tbody>
     ${s.points.slice(0, 12).map(p => `<tr><td class="mono">${esc(p.created || "—")}</td>
       <td class="strong">${esc(p.description)}</td><td class="muted">${esc(p.type)}</td></tr>`).join("")}
-    </tbody></table></div>` : `<p class="muted" style="font-size:12px">No restore points yet.</p>`;
+    </tbody></table></div>` : `<p class="muted" style="font-size:13px">No restore points yet.</p>`;
 }
 /* ---- Error-code decoder ---- */
 const decodeErrCode = async () => {
   const code = $("#errInput").value.trim();
   if (!code) return;
-  $("#errResult").innerHTML = `<div class="muted" style="font-size:12.5px">Decoding…</div>`;
+  $("#errResult").innerHTML = `<div class="muted" style="font-size:13px">Decoding…</div>`;
   const r = await api.decode_error(code);
-  if (!r.ok) { $("#errResult").innerHTML = `<div class="muted" style="font-size:12.5px">${esc(r.error)}</div>`; return; }
+  if (!r.ok) { $("#errResult").innerHTML = `<div class="muted" style="font-size:13px">${esc(r.error)}</div>`; return; }
   const interps = r.interpretations.length
     ? r.interpretations.map(i => `<div class="an-row">${ico("q", "ic sm")}
         <span class="nm">${esc(i.source)}</span><span class="muted">${esc(i.text)}</span></div>`).join("")
-    : `<div class="muted" style="font-size:12.5px">No description found — it may not be a standard Windows code.</div>`;
+    : `<div class="muted" style="font-size:13px">No description found — it may not be a standard Windows code.</div>`;
   $("#errResult").innerHTML = `
     <div class="row" style="gap:12px; align-items:center; margin-bottom:8px; flex-wrap:wrap">
       <span class="mono strong">${esc(r.hex)}</span>
       <span class="muted">${r.decimal}</span>
       ${pill(r.severity === "Failure" ? "bad" : "good", esc(r.severity))}
-      <span class="muted" style="font-size:12px">facility: ${esc(r.facility_name)}</span>
+      <span class="muted" style="font-size:13px">facility: ${esc(r.facility_name)}</span>
     </div>${interps}`;
 };
 $("#btnErrDecode").onclick = decodeErrCode;
@@ -2889,12 +2892,12 @@ $("#errInput").addEventListener("keydown", e => { if (e.key === "Enter") decodeE
 
 /* ---- User profile health ---- */
 $("#btnProfChk").onclick = async () => {
-  $("#profBody").innerHTML = `<div class="muted" style="font-size:12.5px">Scanning profiles…</div>`;
+  $("#profBody").innerHTML = `<div class="muted" style="font-size:13px">Scanning profiles…</div>`;
   const r = await api.detect_profiles();
   if (!r || !r.profiles) { $("#profBody").innerHTML = emptyState("bang", "Couldn't read profiles"); return; }
   const rows = r.profiles.map(p => `<tr>
     <td class="strong">${esc(p.account || "—")}</td>
-    <td class="mono" style="font-size:11px">${esc(p.path || "")}</td>
+    <td class="mono" style="font-size:13px">${esc(p.path || "")}</td>
     <td>${p.problem ? pill("bad", esc(p.issue || "problem")) : pill("good", "OK")}</td></tr>`).join("");
   $("#profBody").innerHTML = `
     <div style="margin-bottom:8px">${r.problems ? pill("bad", r.problems + " problem profile(s)") : pill("good", "All profiles healthy")}</div>
@@ -2907,9 +2910,9 @@ $("#btnProfChk").onclick = async () => {
 $("#btnFindLockers").onclick = async () => {
   const path = $("#lockInput").value.trim();
   if (!path) return;
-  $("#lockResult").innerHTML = `<div class="muted" style="font-size:12.5px">Searching for open handles…</div>`;
+  $("#lockResult").innerHTML = `<div class="muted" style="font-size:13px">Searching for open handles…</div>`;
   const r = await api.find_lockers(path);
-  if (!r.ok) { $("#lockResult").innerHTML = `<div class="muted" style="font-size:12.5px">${esc(r.error)}</div>`; return; }
+  if (!r.ok) { $("#lockResult").innerHTML = `<div class="muted" style="font-size:13px">${esc(r.error)}</div>`; return; }
   if (!r.lockers.length) {
     $("#lockResult").innerHTML = emptyState("check", "Nothing is holding that open", "No process has an open handle to it");
     return;
@@ -2917,7 +2920,7 @@ $("#btnFindLockers").onclick = async () => {
   $("#lockResult").innerHTML = `<div class="table-wrap" style="max-height:240px"><table>
     <thead><tr><th>Process</th><th class="num">PID</th><th>Open handle</th></tr></thead>
     <tbody>${r.lockers.map(l => `<tr><td class="strong">${esc(l.name)}</td>
-      <td class="num mono">${l.pid}</td><td class="mono" style="font-size:11px">${esc(l.file)}</td></tr>`).join("")}</tbody></table></div>`;
+      <td class="num mono">${l.pid}</td><td class="mono" style="font-size:13px">${esc(l.file)}</td></tr>`).join("")}</tbody></table></div>`;
 };
 
 /* ---- File hash ---- */
@@ -2927,26 +2930,26 @@ $("#btnHashPick").onclick = async () => {
   $("#hashName").textContent = "hashing…";
   $("#hashResult").innerHTML = "";
   const r = await api.hash_file(pick.path);
-  if (!r.ok) { $("#hashName").textContent = ""; $("#hashResult").innerHTML = `<div class="muted" style="font-size:12.5px">${esc(r.error)}</div>`; return; }
+  if (!r.ok) { $("#hashName").textContent = ""; $("#hashResult").innerHTML = `<div class="muted" style="font-size:13px">${esc(r.error)}</div>`; return; }
   $("#hashName").textContent = `${r.name} · ${fmtBytes(r.size)}`;
   const row = (label, val) => `<div style="margin:4px 0; display:flex; gap:10px; align-items:baseline">
     <span class="muted" style="width:58px; flex:none">${label}</span>
-    <span class="mono copy" style="font-size:11px; word-break:break-all">${esc(val)}</span></div>`;
+    <span class="mono copy" style="font-size:13px; word-break:break-all">${esc(val)}</span></div>`;
   $("#hashResult").innerHTML = row("MD5", r.md5) + row("SHA-1", r.sha1) + row("SHA-256", r.sha256);
 };
 
 /* ---- Hosts file viewer ---- */
 $("#btnHosts").onclick = async () => {
-  $("#hostsBody").innerHTML = `<div class="muted" style="font-size:12.5px">Reading…</div>`;
+  $("#hostsBody").innerHTML = `<div class="muted" style="font-size:13px">Reading…</div>`;
   const r = await api.view_hosts();
-  if (!r.ok) { $("#hostsBody").innerHTML = `<div class="muted" style="font-size:12.5px">${esc(r.error)}</div>`; return; }
+  if (!r.ok) { $("#hostsBody").innerHTML = `<div class="muted" style="font-size:13px">${esc(r.error)}</div>`; return; }
   const rows = r.entries.length
     ? `<div class="table-wrap" style="max-height:220px"><table>
         <thead><tr><th>IP</th><th>Host</th></tr></thead><tbody>
         ${r.entries.map(e => `<tr><td class="mono">${esc(e.ip)}</td>
           <td class="mono">${esc(e.host)} ${e.flagged ? pill("warn", "non-default") : ""}</td></tr>`).join("")}
         </tbody></table></div>`
-    : `<div class="muted" style="font-size:12.5px">${esc(r.summary)}</div>`;
+    : `<div class="muted" style="font-size:13px">${esc(r.summary)}</div>`;
   $("#hostsBody").innerHTML = `<div style="margin-bottom:6px">${r.flagged ? pill("warn", r.flagged + " non-default") : pill("good", "Default")}</div>${rows}`;
 };
 
@@ -3017,23 +3020,23 @@ $("#btnPowerScan").onclick = async () => {
   const blockers = r.requests.admin
     ? (r.requests.blockers.length
         ? r.requests.blockers.map(b => `<div class="dr"><span class="dk">${esc(b.category)}</span><span class="dv">${esc(b.what)}</span></div>`).join("")
-        : `<div class="muted" style="font-size:12px">Nothing is keeping the PC awake right now.</div>`)
+        : `<div class="muted" style="font-size:13px">Nothing is keeping the PC awake right now.</div>`)
     : "";   // hide until elevated
   const timers = r.wake_timers.admin
     ? (r.wake_timers.timers.length
         ? r.wake_timers.timers.map(t => `<div class="dr"><span class="dk strong">timer</span><span class="dv">${esc(t.reason || t.owner)}</span></div>`).join("")
-        : `<div class="muted" style="font-size:12px">No wake timers are armed.</div>`)
+        : `<div class="muted" style="font-size:13px">No wake timers are armed.</div>`)
     : "";   // hide until elevated
   const devices = r.wake_devices.length
     ? `<div class="row wrap" style="gap:6px">${r.wake_devices.map(d => `<span class="pill info" title="Can wake the PC">${esc(d)}</span>`).join("")}</div>`
-    : `<div class="muted" style="font-size:12px">No devices are armed to wake the PC.</div>`;
+    : `<div class="muted" style="font-size:13px">No devices are armed to wake the PC.</div>`;
   $("#powerBody").innerHTML = `<div class="dom-verdict">${(r.flags || []).map(flagRow).join("")}</div>
     <div class="dom-grid">
       ${sec("Keeping it awake now", blockers)}
       ${sec("Wake timers", timers)}
       ${sec("Devices allowed to wake it", devices)}
-      ${sec("Sleep states available", `<div class="muted" style="font-size:12px">${esc(r.sleep_states.join(" · ") || "—")}${r.modern_standby ? " · Modern Standby (S0)" : ""}</div>`)}
-      ${r.last_wake ? sec("Last wake", `<div class="muted" style="font-size:12px">${esc(r.last_wake)}</div>`) : ""}
+      ${sec("Sleep states available", `<div class="muted" style="font-size:13px">${esc(r.sleep_states.join(" · ") || "—")}${r.modern_standby ? " · Modern Standby (S0)" : ""}</div>`)}
+      ${r.last_wake ? sec("Last wake", `<div class="muted" style="font-size:13px">${esc(r.last_wake)}</div>`) : ""}
     </div>`;
 };
 
@@ -3048,11 +3051,11 @@ $("#btnRebootCheck").onclick = async () => {
   const rows = r.signals.map(s => `<div class="dr">
     <span class="dk"><span class="pill ${s.set ? "warn" : "good"}"></span> ${esc(s.label)}</span>
     <span class="dv"><span class="${s.set ? "strong" : "muted"}">${s.set ? "waiting for a restart" : "clear"}</span>
-      <div class="muted" style="font-size:12px; line-height:1.45; margin-top:2px">${esc(s.detail)}</div>
-      <div class="mono muted" style="font-size:12px; margin-top:2px">${esc(s.where)}</div></span></div>`).join("");
+      <div class="muted" style="font-size:13px; line-height:1.45; margin-top:2px">${esc(s.detail)}</div>
+      <div class="mono muted" style="font-size:13px; margin-top:2px">${esc(s.where)}</div></span></div>`).join("");
   const action = r.pending
     ? `<div class="row" style="margin-top:10px"><button class="btn danger small" id="btnRebootNow">Restart now…</button>
-        <span class="muted" style="font-size:11.5px">Saves nothing for you — close your work first.</span></div>`
+        <span class="muted" style="font-size:13px">Saves nothing for you — close your work first.</span></div>`
     : "";
   $("#rebootBody").innerHTML = verdict + `<div class="dom-sec" style="margin-top:10px">${rows}</div>` + action;
   const nowBtn = $("#btnRebootNow");
@@ -3094,7 +3097,7 @@ async function runWuDoctor(target) {
       <td class="mono" style="white-space:nowrap">${esc(i.date || "—")}</td>
       <td>${i.ok ? pill("good", "ok") : pill("bad", esc(i.result))}</td>
       <td><div class="strong copy" style="max-width:420px">${esc(i.title)}</div>
-        ${!i.ok ? `<div class="muted" style="font-size:11px; margin-top:2px"><span class="mono">${esc(i.hresult || "")}</span> — ${esc(i.meaning || "")}${i.advice ? ` <span style="opacity:.85">${esc(i.advice)}</span>` : ""}</div>` : ""}</td>
+        ${!i.ok ? `<div class="muted" style="font-size:13px; margin-top:2px"><span class="mono">${esc(i.hresult || "")}</span> — ${esc(i.meaning || "")}${i.advice ? ` <span style="opacity:.85">${esc(i.advice)}</span>` : ""}</div>` : ""}</td>
     </tr>`).join("")}</tbody></table></div>`;
   target.innerHTML = healthRow + failNote + table;
 }
@@ -3115,8 +3118,8 @@ $("#btnGremDisk").onclick = async () => {
   $("#btnGremDisk").disabled = false; $("#gremDiskStatus").textContent = "";
   if (!r.ok) { toast(r.error || "failed", "bad"); return; }
   const tbl = (title, rows, fmt) => `<div class="dom-sec"><h4>${title}</h4>${
-    rows.length ? rows.map(x => `<div class="dr"><span class="dk strong">${esc(x.name)}${x.why ? `<div class="muted" style="font-size:11px">${esc(x.why)}</div>` : ""}</span><span class="dv">${fmt(x)}</span></div>`).join("") : `<div class="muted" style="font-size:12px">Nothing notable.</div>`}</div>`;
-  $("#gremDiskResult").innerHTML = `<div class="muted" style="font-size:12px; margin-bottom:8px">Disk was moving ${(r.disk_read_mbs + r.disk_write_mbs).toFixed(1)} MB/s overall during the sample.</div>
+    rows.length ? rows.map(x => `<div class="dr"><span class="dk strong">${esc(x.name)}${x.why ? `<div class="muted" style="font-size:13px">${esc(x.why)}</div>` : ""}</span><span class="dv">${fmt(x)}</span></div>`).join("") : `<div class="muted" style="font-size:13px">Nothing notable.</div>`}</div>`;
+  $("#gremDiskResult").innerHTML = `<div class="muted" style="font-size:13px; margin-bottom:8px">Disk was moving ${(r.disk_read_mbs + r.disk_write_mbs).toFixed(1)} MB/s overall during the sample.</div>
     <div class="dom-grid">${tbl("Top disk users", r.top_disk, x => x.disk_kb_s + " KB/s")}${tbl("Top CPU", r.top_cpu, x => x.cpu + "%")}</div>`;
 };
 $("#btnGremUsb").onclick = async () => {
@@ -3143,7 +3146,7 @@ $("#btnGremFreeze").onclick = async () => {
          <td>${e.level === "Error" || e.level === "Critical" ? pill("bad", esc(e.level)) : pill("warn", esc(e.level))}</td>
          <td>${esc(e.provider)}</td><td class="mono">${esc(e.id)}</td><td class="muted">${esc(e.msg)}</td></tr>`).join("")}</tbody></table></div>`
     : emptyState("check", "Nothing logged around that moment", `No errors or warnings in the last ${r.window}s.`);
-  $("#gremFreezeResult").innerHTML = `<div class="muted" style="font-size:12px; margin-bottom:8px">At the mark: CPU ${r.cpu}% · memory ${r.mem_pct}%. Events in the last ${r.window}s:</div>${rows}`;
+  $("#gremFreezeResult").innerHTML = `<div class="muted" style="font-size:13px; margin-bottom:8px">At the mark: CPU ${r.cpu}% · memory ${r.mem_pct}%. Events in the last ${r.window}s:</div>${rows}`;
 };
 
 $("#btnRpCreate").onclick = async () => {
@@ -3273,7 +3276,7 @@ $("#btnBlCompare").onclick = async () => {
          <span class="d-name">${esc(s.label)}</span>
          <span class="d-val" style="flex:1">${esc(s.old)} → <b>${esc(s.new)}</b></span>
          ${s.revertable ? `<button class="btn ghost small" data-revert="${i}">Put back</button>` : ""}</div>`).join("")}</div>` : "";
-  $("#blResult").innerHTML = `<p class="muted" style="font-size:12px; margin-bottom:10px">
+  $("#blResult").innerHTML = `<p class="muted" style="font-size:13px; margin-bottom:10px">
     Baseline ${esc(r.baseline_time)} → now ${esc(r.now_time)}</p>` + settings + score + build +
     section("Applications", r.apps) + section("Services", r.services) + section("Startup entries", r.startup);
   $("#blResult").querySelectorAll("[data-revert]").forEach(b => b.onclick = async () => {
@@ -3292,6 +3295,19 @@ async function loadSecurity(refresh = false) {
   const [h, inv] = await Promise.all([api.get_health(refresh), api.get_inventory()]);
 
   const products = h.av_products || [];
+  {
+    const sec = h.checks.filter(c => (c.category || "Security") === "Security");
+    const name = c => homeOwn(HOME_NAMES, c.id) || c.label || c.id;
+    const F = sec.filter(c => c.status === "bad"), W = sec.filter(c => c.status === "warn"), U = sec.filter(c => c.status === "unknown");
+    const on = products.filter(p => p.enabled).map(p => p.name);
+    setVerdict("security",
+      F.length ? `${ucPlural(F.length, "protection check")} failed: ${homeJoin(F.map(name))}.`
+        : W.length ? `${ucPlural(W.length, "protection check")} ${W.length === 1 ? "needs" : "need"} a look: ${homeJoin(W.map(name))}.`
+        : !sec.length ? "This PC's protection could not be read."
+        : U.length ? `Nothing wrong was found, but ${U.length} of ${ucPlural(sec.length, "protection check")} could not be read.`
+        : `All ${ucPlural(sec.length, "protection check")} passed.`,
+      on.length ? `Antivirus in use: ${homeJoin(on)}.` : "No active antivirus is registered with Windows Security.");
+  }
   $("#secAv").innerHTML = `<h3>Antivirus products</h3>` + (products.length ? products.map(p => `
     <div class="check ${p.enabled ? "good" : "unknown"}">
       <div class="icon">${ico(p.enabled ? "check" : "q")}</div>
@@ -3364,7 +3380,7 @@ async function vtCheck(fileLabel = null) {
         <div class="l">Engines flagging</div></div>
       <div>
         <div style="font-weight:600; color:${verdictColor}">${verdictText}</div>
-        <div class="muted" style="font-size:12px">${esc(fileLabel || r.names[0] || r.hash.slice(0, 16) + "…")}${r.type ? " · " + esc(r.type) : ""}</div>
+        <div class="muted" style="font-size:13px">${esc(fileLabel || r.names[0] || r.hash.slice(0, 16) + "…")}${r.type ? " · " + esc(r.type) : ""}</div>
       </div>
       <div class="spacer" style="flex:1"></div>
       <button class="btn" id="btnVtOpen">Full report on VirusTotal${ico("open", "ic sm")}</button>
@@ -3424,7 +3440,7 @@ $("#btnScanStart").onclick = async () => {
       <thead><tr><th>IP</th><th>Hostname</th><th>MAC</th><th>Vendor</th><th></th></tr></thead><tbody>
       ${j.found.map(h => `<tr>
         <td class="mono copy">${esc(h.ip)}</td>
-        <td class="strong copy">${esc(h.name || "—")}${h.self ? ` <span class="muted" style="font-size:11px">· this machine</span>` : ""}</td>
+        <td class="strong copy">${esc(h.name || "—")}${h.self ? ` <span class="muted" style="font-size:13px">· this machine</span>` : ""}</td>
         <td class="mono copy">${esc(h.mac || "—")}</td>
         <td>${esc(h.vendor || "—")}</td>
         <td style="width:120px">${h.self ? "" : `<button class="btn ghost small row-action" data-profile="${esc(h.ip)}">Profile</button>${h.mac ? `<button class="btn ghost small row-action" data-wake="${esc(h.mac)}" title="Send magic packet">Wake</button>` : ""}`}</td>
@@ -3540,7 +3556,7 @@ $("#btnDhcpCheck").onclick = async () => {
       <div class="table-wrap mt" style="max-height:160px"><table>
         <thead><tr><th>DNS server</th><th>Status</th><th class="num">Lookup time</th></tr></thead>
         <tbody>${dnsRows || `<tr><td colspan="3" class="muted">No DNS servers configured</td></tr>`}</tbody></table></div>
-      <p class="muted" style="font-size:11.5px; margin-top:8px">True rogue-DHCP detection needs a dedicated
+      <p class="muted" style="font-size:13px; margin-top:8px">True rogue-DHCP detection needs a dedicated
       DHCPDISCOVER probe listening on port 68 — this view reports what each adapter actually leased.</p>`;
   } finally { $("#btnDhcpCheck").disabled = false; }
 };
@@ -3577,7 +3593,7 @@ async function loadBatteryTrend() {
   $("#batteryCard").style.display = "";
   const h = b.history;
   if (!h.length) {
-    $("#batteryBody").innerHTML = `<p class="muted" style="font-size:12px">First reading will be recorded automatically — the trend builds one point per day the app runs.</p>`;
+    $("#batteryBody").innerHTML = `<p class="muted" style="font-size:13px">First reading will be recorded automatically — the trend builds one point per day the app runs.</p>`;
     return;
   }
   const w = 600, ht = 80, min = Math.min(...h.map(x => x.health_pct), 60);
@@ -3592,7 +3608,7 @@ async function loadBatteryTrend() {
     <svg viewBox="0 0 ${w} ${ht}" style="width:100%; height:${ht}px" preserveAspectRatio="none">
       <polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="1.5" stroke-linejoin="round"/>
     </svg>
-    <div class="row muted" style="justify-content:space-between; font-size:11px">
+    <div class="row muted" style="justify-content:space-between; font-size:13px">
       <span>${esc(h[0].date)}</span>
       <span>${(latest.full_mwh / 1000).toFixed(1)} Wh of ${(latest.design_mwh / 1000).toFixed(1)} Wh design</span>
       <span>${esc(latest.date)}</span>
@@ -3626,7 +3642,7 @@ async function loadMemResults() {
         <div class="icon">${ico(r.passed ? "check" : r.passed === false ? "x" : "q")}</div>
         <div class="body"><div class="title">${esc(r.time)} ${r.passed ? pill("good", "No errors") : r.passed === false ? pill("bad", "Errors") : ""}</div>
         <div class="detail">${esc(r.message.slice(0, 160))}</div></div></div>`).join("")
-    : `<p class="muted" style="font-size:12px">No past results — the verdict is logged after the machine reboots from a test.</p>`;
+    : `<p class="muted" style="font-size:13px">No past results — the verdict is logged after the machine reboots from a test.</p>`;
 }
 
 /* ================= FLEET page ================= */
@@ -3698,7 +3714,7 @@ $("#btnCmpRun").onclick = async () => {
       ${rows.slice(0, 80).map(x => `<div class="diff-row"><span class="tag ${x.tag}">${x.t}</span>
         <span class="d-name">${esc(x.name)}</span>
         <span class="d-val" style="flex:1" title="${esc(x.val)}">${esc(x.val)}</span></div>`).join("")}
-      ${rows.length > 80 ? `<div class="muted" style="font-size:11.5px; padding:4px 0">…and ${rows.length - 80} more</div>` : ""}</div>`;
+      ${rows.length > 80 ? `<div class="muted" style="font-size:13px; padding:4px 0">…and ${rows.length - 80} more</div>` : ""}</div>`;
   };
   $("#cmpResult").innerHTML = `
     <div class="table-wrap" style="max-height:none"><table>
@@ -3749,30 +3765,30 @@ async function loadPersistence() {
   const total = (p.total || 0) + (d.flagged || 0) + (e.lolbin_count || 0);
   $("#cntPersist").textContent = total ? `${total}⚠` : "";
   const sec = (title, body, count) => `<div class="dom-sec"><h4>${esc(title)}${count != null ? ` <span class="right muted">${count}</span>` : ""}</h4>${body}</div>`;
-  const reasonList = arr => arr && arr.length ? `<div class="muted" style="font-size:11px">${esc(arr.join(" · "))}</div>` : "";
+  const reasonList = arr => arr && arr.length ? `<div class="muted" style="font-size:13px">${esc(arr.join(" · "))}</div>` : "";
 
   const wmi = p.wmi.length
-    ? p.wmi.map(w => `<div class="dr"><span class="dk strong">${esc(w.name)}<div class="muted" style="font-size:11px">${esc(w.type)}</div></span>
-        <span class="dv mono" style="font-size:11px; word-break:break-all">${esc(w.payload)}${reasonList(w.reasons)}</span></div>`).join("")
-    : `<div class="muted" style="font-size:12px">None — good.</div>`;
+    ? p.wmi.map(w => `<div class="dr"><span class="dk strong">${esc(w.name)}<div class="muted" style="font-size:13px">${esc(w.type)}</div></span>
+        <span class="dv mono" style="font-size:13px; word-break:break-all">${esc(w.payload)}${reasonList(w.reasons)}</span></div>`).join("")
+    : `<div class="muted" style="font-size:13px">None — good.</div>`;
   const svc = p.services.length
-    ? p.services.map(s => `<div class="dr"><span class="dk strong">${esc(s.display || s.name)}</span><span class="dv mono" style="font-size:11px; word-break:break-all">${esc(s.path)}${reasonList(s.reasons)}</span></div>`).join("")
-    : `<div class="muted" style="font-size:12px">Nothing odd.</div>`;
+    ? p.services.map(s => `<div class="dr"><span class="dk strong">${esc(s.display || s.name)}</span><span class="dv mono" style="font-size:13px; word-break:break-all">${esc(s.path)}${reasonList(s.reasons)}</span></div>`).join("")
+    : `<div class="muted" style="font-size:13px">Nothing odd.</div>`;
   const tasks = p.tasks.length
-    ? p.tasks.map(t => `<div class="dr"><span class="dk strong">${esc(t.name)}<div class="muted" style="font-size:11px">${esc(t.author)}</div></span><span class="dv mono" style="font-size:11px; word-break:break-all">${esc(t.exec)}${reasonList(t.reasons)}</span></div>`).join("")
-    : `<div class="muted" style="font-size:12px">Nothing odd.</div>`;
+    ? p.tasks.map(t => `<div class="dr"><span class="dk strong">${esc(t.name)}<div class="muted" style="font-size:13px">${esc(t.author)}</div></span><span class="dv mono" style="font-size:13px; word-break:break-all">${esc(t.exec)}${reasonList(t.reasons)}</span></div>`).join("")
+    : `<div class="muted" style="font-size:13px">Nothing odd.</div>`;
 
   let defenderHtml;
-  if (!d.defender) defenderHtml = `<div class="muted" style="font-size:12px">${esc(d.message)}</div>`;
-  else if (d.needs_admin) defenderHtml = `<div class="muted" style="font-size:12px">Run as admin to read the exclusion list.</div>`;
-  else if (!d.exclusions.length) defenderHtml = `<div class="muted" style="font-size:12px">No exclusions set.</div>`;
+  if (!d.defender) defenderHtml = `<div class="muted" style="font-size:13px">${esc(d.message)}</div>`;
+  else if (d.needs_admin) defenderHtml = `<div class="muted" style="font-size:13px">Run as admin to read the exclusion list.</div>`;
+  else if (!d.exclusions.length) defenderHtml = `<div class="muted" style="font-size:13px">No exclusions set.</div>`;
   else defenderHtml = d.exclusions.map((x, i) => `<div class="dr"><span class="dk">${esc(x.kind)}</span>
-      <span class="dv mono" style="font-size:11px; word-break:break-all">${esc(x.value)}${x.risk ? `<div class="bad-reason" style="font-size:11px; color:var(--warn)">${esc(x.risk)}</div>` : ""}</span>
+      <span class="dv mono" style="font-size:13px; word-break:break-all">${esc(x.value)}${x.risk ? `<div class="bad-reason" style="font-size:13px; color:var(--warn)">${esc(x.risk)}</div>` : ""}</span>
       ${x.risk ? `<button class="btn ghost small" data-excl="${i}">Remove</button>` : ""}</div>`).join("");
 
   let execHtml;
-  if (!e.ok && e.error === "no_admin") execHtml = `<div class="muted" style="font-size:12px">Run as admin to read what's executed recently (Prefetch).</div>`;
-  else if (!e.ok) execHtml = `<div class="muted" style="font-size:12px">${esc(e.message || e.error)}</div>`;
+  if (!e.ok && e.error === "no_admin") execHtml = `<div class="muted" style="font-size:13px">Run as admin to read what's executed recently (Prefetch).</div>`;
+  else if (!e.ok) execHtml = `<div class="muted" style="font-size:13px">${esc(e.message || e.error)}</div>`;
   else execHtml = `<div class="table-wrap" style="max-height:260px"><table><thead><tr><th>Last run</th><th>Program</th></tr></thead><tbody>
       ${e.entries.filter(x => x.recent).slice(0, 60).map(x => `<tr><td class="mono">${esc(x.last_run)}</td><td class="strong">${esc(x.exe)}${x.lolbin ? ` ${pill("warn", "LOLBin")}` : ""}</td></tr>`).join("")}</tbody></table></div>`;
 
@@ -3805,9 +3821,9 @@ async function loadHardening() {
     <div class="toggle-row">
       <div class="t-info">
         <div class="t-name">${c.ok ? pill("good", "OK") : pill("warn", "Review")} ${esc(c.label)}
-          <span class="muted" style="font-size:11px"> · ${esc(c.cat)}${c.admin ? " · admin" : ""}</span></div>
+          <span class="muted" style="font-size:13px"> · ${esc(c.cat)}${c.admin ? " · admin" : ""}</span></div>
         <div class="t-help">${esc(c.help)}</div>
-        <div class="t-help mono copy" style="font-size:10.5px; margin-top:2px; opacity:0.8">${esc(c.where)} · now: ${esc(c.current)}</div>
+        <div class="t-help mono copy" style="font-size:13px; margin-top:2px; opacity:0.8">${esc(c.where)} · now: ${esc(c.current)}</div>
       </div>
       ${c.ok || (c.admin && !h.is_admin) ? "" : `<button class="btn small" data-harden="${esc(c.key)}">Apply fix</button>`}
     </div>`).join("");
@@ -3822,13 +3838,13 @@ async function loadHardening() {
 }
 async function loadAsr() {
   const a = await api.asr_rules();
-  const modePill = m => m === "block" ? pill("good", "Block") : m === "audit" ? pill("info", "Audit") : m === "warn" ? pill("warn", "Warn") : `<span class="muted" style="font-size:11px">Off</span>`;
+  const modePill = m => m === "block" ? pill("good", "Block") : m === "audit" ? pill("info", "Audit") : m === "warn" ? pill("warn", "Warn") : `<span class="muted" style="font-size:13px">Off</span>`;
   $("#asrBody").innerHTML = `<div class="table-wrap"><table><thead><tr><th>Rule</th><th>State</th><th></th></tr></thead><tbody>
     ${a.rules.map(r => `<tr><td class="strong">${esc(r.label)}</td><td>${modePill(r.state)}</td>
       <td style="white-space:nowrap">
         ${a.is_admin ? `<button class="btn ghost small" data-asr="${esc(r.id)}" data-mode="audit">Audit</button>
         <button class="btn ghost small" data-asr="${esc(r.id)}" data-mode="block">Block</button>
-        ${r.state !== "off" ? `<button class="btn ghost small" data-asr="${esc(r.id)}" data-mode="off">Off</button>` : ""}` : `<span class="muted" style="font-size:11px">—</span>`}
+        ${r.state !== "off" ? `<button class="btn ghost small" data-asr="${esc(r.id)}" data-mode="off">Off</button>` : ""}` : `<span class="muted" style="font-size:13px">—</span>`}
       </td></tr>`).join("")}</tbody></table></div>`;
   $("#asrBody").querySelectorAll("[data-asr]").forEach(b => b.onclick = async () => {
     const r = await api.set_asr(b.dataset.asr, b.dataset.mode);
@@ -3852,10 +3868,10 @@ async function loadCerts() {
     <thead><tr><th></th><th>Subject</th><th>Store</th><th>Expires</th><th>Key</th></tr></thead><tbody>
     ${r.certs.map(c => `<tr>
       <td>${lvl[c.level]}</td>
-      <td class="strong copy" style="max-width:420px">${esc(c.subject)}${c.reasons.length ? `<div class="muted" style="font-size:11px">${esc(c.reasons.join(" · "))}</div>` : ""}</td>
-      <td class="muted" style="font-size:11px">${esc(c.store)}</td>
-      <td class="mono" style="font-size:11px">${esc(c.not_after || "—")}</td>
-      <td class="muted" style="font-size:11px">${esc((c.sig || "") + (c.key_size ? " · " + c.key_size + "-bit" : ""))}</td>
+      <td class="strong copy" style="max-width:420px">${esc(c.subject)}${c.reasons.length ? `<div class="muted" style="font-size:13px">${esc(c.reasons.join(" · "))}</div>` : ""}</td>
+      <td class="muted" style="font-size:13px">${esc(c.store)}</td>
+      <td class="mono" style="font-size:13px">${esc(c.not_after || "—")}</td>
+      <td class="muted" style="font-size:13px">${esc((c.sig || "") + (c.key_size ? " · " + c.key_size + "-bit" : ""))}</td>
     </tr>`).join("")}</tbody></table></div>`;
 }
 $("#btnCertScan").onclick = () => { secLoaded.certs = true; loadCerts(); };
@@ -3866,15 +3882,15 @@ async function loadListeners() {
   const r = await api.get_listeners();
   if (!r.ok) { $("#listenBody").innerHTML = `<div class="muted">${esc(r.error)}</div>`; return; }
   $("#cntListeners").textContent = r.flagged ? `${r.flagged}⚠` : r.total;
-  const sigBadge = x => x.signed === true ? pill("good", "Signed") : x.signed === false ? pill("warn", "Unsigned") : `<span class="muted" style="font-size:11px">—</span>`;
+  const sigBadge = x => x.signed === true ? pill("good", "Signed") : x.signed === false ? pill("warn", "Unsigned") : `<span class="muted" style="font-size:13px">—</span>`;
   $("#listenBody").innerHTML = `<div class="table-wrap" style="max-height:max(240px, calc(100vh - 420px))"><table>
     <thead><tr><th></th><th>Address</th><th>Proto</th><th>Service</th><th>Process</th><th>Signature</th></tr></thead><tbody>
     ${r.listeners.map(x => `<tr>
-      <td>${x.suspect ? pill("warn", "Check") : x.public ? pill("info", "Public") : `<span class="muted" style="font-size:11px">local</span>`}</td>
-      <td class="mono copy">${esc(x.addr)}${x.reasons && x.reasons.length ? `<div class="muted" style="font-size:11px">${esc(x.reasons.join(" · "))}</div>` : ""}</td>
+      <td>${x.suspect ? pill("warn", "Check") : x.public ? pill("info", "Public") : `<span class="muted" style="font-size:13px">local</span>`}</td>
+      <td class="mono copy">${esc(x.addr)}${x.reasons && x.reasons.length ? `<div class="muted" style="font-size:13px">${esc(x.reasons.join(" · "))}</div>` : ""}</td>
       <td>${esc(x.proto)}</td>
       <td class="muted">${esc(x.service || "")}</td>
-      <td class="strong">${esc(x.process || "?")}${x.signer ? `<div class="muted" style="font-size:11px">${esc(x.signer)}</div>` : ""}</td>
+      <td class="strong">${esc(x.process || "?")}${x.signer ? `<div class="muted" style="font-size:13px">${esc(x.signer)}</div>` : ""}</td>
       <td>${sigBadge(x)}</td>
     </tr>`).join("")}</tbody></table></div>`;
 }
@@ -3903,7 +3919,7 @@ function renderEmail(r) {
   const hops = (r.hops || []).length
     ? `<div class="dom-sec" style="margin-top:12px"><h4>Delivery path (origin first)</h4>${
         [...r.hops].reverse().map((h, i) => `<div class="dr"><span class="dk">${i + 1}</span>
-          <span class="dv mono" style="font-size:11px">${esc((h.ip || "—"))}${h.helo ? " · " + esc(h.helo) : ""}${h.time ? " · " + esc(h.time) : ""}</span></div>`).join("")}</div>`
+          <span class="dv mono" style="font-size:13px">${esc((h.ip || "—"))}${h.helo ? " · " + esc(h.helo) : ""}${h.time ? " · " + esc(h.time) : ""}</span></div>`).join("")}</div>`
     : "";
   return `<div class="dom-verdict">${flags}</div><div class="dom-grid"><div class="dom-sec"><h4>Message</h4>${rows}</div>${hops}</div>`;
 }
@@ -3926,7 +3942,7 @@ async function loadAutoruns() {
     <thead><tr><th></th><th>Name</th><th>Category</th><th>Signer</th><th>Path</th><th></th></tr></thead><tbody>
     ${r.entries.map(e => `<tr data-ar="${e.id}">
       <td>${e.suspicion >= 2 ? pill("bad", "Check") : e.suspicion === 1 ? pill("warn", "?") : e.signed ? pill("good", "OK") : pill("unknown", "—")}</td>
-      <td class="strong copy">${esc(e.name)}${e.reasons.length ? `<div class="muted" style="font-size:11px">${esc(e.reasons.join(" · "))}</div>` : ""}</td>
+      <td class="strong copy">${esc(e.name)}${e.reasons.length ? `<div class="muted" style="font-size:13px">${esc(e.reasons.join(" · "))}</div>` : ""}</td>
       <td>${esc(e.category)}</td>
       <td class="muted">${esc(e.signer || (e.signed ? "signed" : "unsigned"))}</td>
       <td class="mono copy" style="max-width:280px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap" title="${esc(e.path)}">${esc(e.path || "—")}</td>
@@ -3955,7 +3971,7 @@ async function loadHijack() {
         <div class="icon">${ico(f.severity === "bad" ? "x" : "bang")}</div>
         <div class="body"><div class="title">${esc(f.kind)} ${pill(f.severity === "bad" ? "bad" : "warn", f.severity === "bad" ? "Hijack" : "Check")}</div>
         <div class="detail">${esc(f.detail)}</div>
-        ${f.items.length ? `<div class="detail mono copy" style="font-size:11px; margin-top:3px">${f.items.map(esc).join("<br>")}</div>` : ""}</div></div>`).join("");
+        ${f.items.length ? `<div class="detail mono copy" style="font-size:13px; margin-top:3px">${f.items.map(esc).join("<br>")}</div>` : ""}</div></div>`).join("");
 }
 $("#btnHijackScan").onclick = loadHijack;
 
@@ -4026,8 +4042,8 @@ async function loadTimeline() {
     <div class="card" style="margin-bottom:12px">
       <h3>Stability index <span class="right">${r.current_index !== null ? pill(r.current_index >= 8 ? "good" : r.current_index >= 5 ? "warn" : "bad", r.current_index + " / 10") : ""}
         ${r.whea_count ? pill("warn", r.whea_count + " hardware error(s)") : ""}</span></h3>
-      ${spark || `<div class="muted" style="font-size:12px">Not enough reliability history yet.</div>`}
-      <div class="muted" style="font-size:11px; margin-top:4px">Windows' own 1–10 reliability score over recent days. Dips line up with the events below.</div>
+      ${spark || `<div class="muted" style="font-size:13px">Not enough reliability history yet.</div>`}
+      <div class="muted" style="font-size:13px; margin-top:4px">Windows' own 1–10 reliability score over recent days. Dips line up with the events below.</div>
     </div>
     <div class="card"><h3>Timeline (90 days)</h3>
       ${r.timeline.length ? r.timeline.map(t => `<div class="tl-row">
@@ -4048,8 +4064,8 @@ async function loadFixit() {
   $("#runbookList").innerHTML = runbooks.map(rb => `
     <div class="card lift" data-runbook="${rb.id}" style="cursor:pointer">
       <h3 style="color:var(--text-1); text-transform:none; letter-spacing:0; font-size:14px; font-weight:600">${esc(rb.title)}</h3>
-      <p class="muted" style="font-size:12.5px; line-height:1.5">${esc(rb.symptom)}</p>
-      <div class="muted" style="font-size:11.5px; margin-top:8px">${rb.steps.length} steps →</div>
+      <p class="muted" style="font-size:13px; line-height:1.5">${esc(rb.symptom)}</p>
+      <div class="muted" style="font-size:13px; margin-top:8px">${rb.steps.length} steps →</div>
     </div>`).join("");
 }
 $("#runbookList").addEventListener("click", e => {
@@ -4067,9 +4083,9 @@ $("#btnPostScam").onclick = async () => {
         <span><b>${esc(f.title)}:</b> ${esc(f.detail)}</span></div>`).join("")
     : `<div class="dom-flag good">${ico("check")}<span>Nothing obviously wrong turned up. Still follow the steps below to be safe.</span></div>`;
   const steps = `<div class="dom-sec" style="margin-top:12px"><h4>What to do now — in this order</h4>
-    <ol style="margin:0 0 0 18px; padding:0; font-size:12.5px; line-height:1.8">${r.checklist.map(s => `<li>${esc(s)}</li>`).join("")}</ol></div>`;
+    <ol style="margin:0 0 0 18px; padding:0; font-size:13px; line-height:1.8">${r.checklist.map(s => `<li>${esc(s)}</li>`).join("")}</ol></div>`;
   $("#postScamResult").innerHTML = `<div class="dom-verdict">${findings}</div>${steps}
-    <p class="muted" style="font-size:11.5px; margin-top:10px">This is triage, not a clean bill of health — for anything serious, a fresh Windows install is the only certainty.</p>`;
+    <p class="muted" style="font-size:13px; margin-top:10px">This is triage, not a clean bill of health — for anything serious, a fresh Windows install is the only certainty.</p>`;
 };
 $("#btnFixitBack").onclick = loadFixit;
 function openRunbook(id) {
@@ -4081,18 +4097,18 @@ function openRunbook(id) {
   $("#runbookDetail").style.display = "";
   $("#runbookDetail").innerHTML = `<div class="card">
     <h3 style="text-transform:none; letter-spacing:0; font-size:15px; color:var(--text-1)">${esc(rb.title)}</h3>
-    <p class="muted" style="font-size:12.5px; margin-bottom:8px">${esc(rb.symptom)}</p>
+    <p class="muted" style="font-size:13px; margin-bottom:8px">${esc(rb.symptom)}</p>
     <div id="stepList">${rb.steps.map((s, i) => `
       <div class="step-row" data-step="${s.id}" id="step-${s.id}">
         <div class="step-num">${i + 1}</div>
         <div class="step-body">
           <div class="row" style="justify-content:space-between">
             <div><span style="font-weight:500; color:var(--text-1)">${esc(s.label)}</span>
-              ${s.kind === "fix" ? pill("info", "fix") : `<span class="muted" style="font-size:11px">check</span>`}
-              ${s.admin && !isAdmin ? `<span class="muted" style="font-size:11px"> · needs admin</span>` : ""}</div>
+              ${s.kind === "fix" ? pill("info", "fix") : `<span class="muted" style="font-size:13px">check</span>`}
+              ${s.admin && !isAdmin ? `<span class="muted" style="font-size:13px"> · needs admin</span>` : ""}</div>
             ${s.admin && !isAdmin ? "" : `<button class="btn small ${s.kind === "fix" ? "danger" : ""}" data-runstep="${s.id}">${s.kind === "fix" ? "Run fix" : "Check"}</button>`}
           </div>
-          ${s.note ? `<div class="muted" style="font-size:11.5px; margin-top:3px">${esc(s.note)}</div>` : ""}
+          ${s.note ? `<div class="muted" style="font-size:13px; margin-top:3px">${esc(s.note)}</div>` : ""}
           <div class="step-out" style="display:none"></div>
         </div>
       </div>`).join("")}</div>
@@ -4130,7 +4146,7 @@ $("#btnHelperCard").onclick = async () => {
     : `<div class="dom-flag good">${ico("check")}<span>Nothing obvious looks wrong.</span></div>`;
   $("#helperCardResult").innerHTML = `<div style="font-weight:600; margin-bottom:6px">${esc(h.headline)} <span class="muted" style="font-weight:400">Score ${h.score}/100</span></div>
     <div class="dom-verdict">${issues}</div>
-    ${h.facts.map(f => `<div class="muted" style="font-size:12px">${esc(f)}</div>`).join("")}
+    ${h.facts.map(f => `<div class="muted" style="font-size:13px">${esc(f)}</div>`).join("")}
     <div class="row mt"><button class="btn small" id="btnHelperCopy"><svg class="ic sm"><use href="#i-copy"/></svg>Copy to send</button></div>`;
   $("#btnHelperCopy").onclick = () => navigator.clipboard.writeText(h.share_text).then(() => toast("Summary copied — paste it into a message", "good", 2500));
 };
@@ -4158,7 +4174,7 @@ $("#btnAvCheck").onclick = async () => {
     const apps = data.apps.slice(0, 8).map(x => `<div class="dr"><span class="dk">${esc(x.name)}${x.in_use ? ` ${pill("info", "in use")}` : ""}</span>
       <span class="dv">${x.allowed ? pill("good", "Allowed") : pill("warn", "Blocked")}
       ${!x.allowed ? `<button class="btn ghost small" data-allow="${cap}|${esc(x.raw)}|${x.nonpackaged ? 1 : 0}">Allow</button>` : ""}</span></div>`).join("");
-    return `<div class="dom-sec"><h4>${label} ${data.global === "Deny" ? pill("warn", "off for all apps") : pill("good", "on")}</h4>${apps || `<div class="muted" style="font-size:12px">No apps listed.</div>`}</div>`;
+    return `<div class="dom-sec"><h4>${label} ${data.global === "Deny" ? pill("warn", "off for all apps") : pill("good", "on")}</h4>${apps || `<div class="muted" style="font-size:13px">No apps listed.</div>`}</div>`;
   };
   $("#avResult").innerHTML = `<div class="dom-verdict">${(a.flags || []).map(helperFlag).join("")}</div>
     <div class="dom-grid">${dev("Camera", "webcam", a.camera)}${dev("Microphone", "microphone", a.microphone)}</div>`;
@@ -4179,7 +4195,7 @@ $("#btnBitlocker").onclick = async () => {
   $("#bitlockerResult").querySelectorAll("[data-bkey]").forEach(btn => btn.onclick = async () => {
     const r = await api.get_recovery_key(btn.dataset.bkey);
     if (!r.ok) { toast(r.error, "bad", 4000); return; }
-    btn.outerHTML = `<span class="mono copy" style="font-size:12px; user-select:all">${esc(r.key)}</span>`;
+    btn.outerHTML = `<span class="mono copy" style="font-size:13px; user-select:all">${esc(r.key)}</span>`;
     toast("Write this down and keep it somewhere safe — NOT only on this PC.", "info", 6000);
   });
 };
@@ -4187,7 +4203,7 @@ $("#btnRescueScan").onclick = async () => {
   $("#rescueResult").innerHTML = `<div class="row"><span class="spin"></span><span class="muted">Measuring your folders…</span></div>`;
   const r = await api.rescue_scan();
   const rows = r.folders.map(f => `<div class="dr"><span class="dk strong">${esc(f.name)}</span><span class="dv">${fmtBytes(f.bytes)} · ${f.files} files</span></div>`).join("");
-  $("#rescueResult").innerHTML = `<div class="dom-sec"><h4>What we'd copy <span class="right muted">${fmtBytes(r.total_bytes)} total</span></h4>${rows || `<div class="muted" style="font-size:12px">Nothing found in the usual folders.</div>`}</div>
+  $("#rescueResult").innerHTML = `<div class="dom-sec"><h4>What we'd copy <span class="right muted">${fmtBytes(r.total_bytes)} total</span></h4>${rows || `<div class="muted" style="font-size:13px">Nothing found in the usual folders.</div>`}</div>
     <div class="row wrap mt"><input class="input" id="rescueDest" placeholder="Destination drive, e.g. E:\\" style="width:240px" spellcheck="false">
       <button class="btn primary" id="btnRescueStart">Copy to that drive</button></div>
     <div class="console mt" id="rescueConsole" style="max-height:220px; display:none"></div>`;
@@ -4219,16 +4235,16 @@ $("#btnScamCheck").onclick = async () => {
     if (!r.ok) { $("#scamResult").innerHTML = pill("bad", r.error); return; }
     const bad = (r.flags || []).some(f => f.level === "warn");
     $("#scamResult").innerHTML = `${scamLight(bad ? "amber" : "green")}
-      <div style="margin-top:6px">${(r.flags || []).map(f => `<div class="muted" style="font-size:12px">• ${esc(f.text)}</div>`).join("")}</div>
-      <div class="muted" style="font-size:12px; margin-top:4px">Goes to: <span class="mono">${esc(r.final_host || "?")}</span></div>
-      <p class="muted" style="font-size:11.5px; margin-top:6px">Don't click the link unless you're sure. Type the company's address yourself instead.</p>`;
+      <div style="margin-top:6px">${(r.flags || []).map(f => `<div class="muted" style="font-size:13px">• ${esc(f.text)}</div>`).join("")}</div>
+      <div class="muted" style="font-size:13px; margin-top:4px">Goes to: <span class="mono">${esc(r.final_host || "?")}</span></div>
+      <p class="muted" style="font-size:13px; margin-top:6px">Don't click the link unless you're sure. Type the company's address yourself instead.</p>`;
   } else {
     const r = await api.analyze_headers(text);
     if (!r.ok) { $("#scamResult").innerHTML = pill("bad", r.error + " (paste the email's text or headers)"); return; }
     const warns = (r.flags || []).filter(f => f.level === "warn");
     $("#scamResult").innerHTML = `${scamLight(warns.length >= 2 ? "red" : warns.length ? "amber" : "green")}
-      <div style="margin-top:6px">${(r.flags || []).map(f => `<div class="muted" style="font-size:12px">• ${esc(f.text)}</div>`).join("")}</div>
-      <p class="muted" style="font-size:11.5px; margin-top:6px">If anything's red, don't reply, click links or call numbers in it. Contact the company through a number you already trust.</p>`;
+      <div style="margin-top:6px">${(r.flags || []).map(f => `<div class="muted" style="font-size:13px">• ${esc(f.text)}</div>`).join("")}</div>
+      <p class="muted" style="font-size:13px; margin-top:6px">If anything's red, don't reply, click links or call numbers in it. Contact the company through a number you already trust.</p>`;
   }
 };
 function scamLight(c) {
@@ -4243,7 +4259,7 @@ $("#btnGpuForensics").onclick = async () => {
   $("#gpuForensicsBody").innerHTML = `<div class="row"><span class="spin"></span></div>`;
   const g = await api.gpu_forensics();
   const gpus = g.gpus.map(x => `<div class="dr"><span class="dk strong">${esc(x.name)}</span><span class="dv">${x.temp_c ?? "?"}°C · ${Math.round(x.clock_mhz || 0)}/${Math.round(x.max_clock_mhz || 0)} MHz · ${Math.round(x.power_w || 0)}/${Math.round(x.power_limit_w || 0)} W${x.throttle.length ? ` · ${pill("warn", "throttling: " + x.throttle.join(", "))}` : ""}</span></div>`).join("");
-  const tdr = g.tdr_count ? `<div class="dom-sec" style="margin-top:8px"><h4>Driver resets (TDR) — last 30 days <span class="right">${g.tdr_count}</span></h4>${g.tdr_times.map(t => `<div class="muted mono" style="font-size:11px">${esc(t)}</div>`).join("")}</div>` : "";
+  const tdr = g.tdr_count ? `<div class="dom-sec" style="margin-top:8px"><h4>Driver resets (TDR) — last 30 days <span class="right">${g.tdr_count}</span></h4>${g.tdr_times.map(t => `<div class="muted mono" style="font-size:13px">${esc(t)}</div>`).join("")}</div>` : "";
   $("#gpuForensicsBody").innerHTML = `<div class="dom-verdict">${dFlags(g.flags)}</div>${gpus}${tdr}`;
 };
 $("#btnDisplayLinks").onclick = async () => {
@@ -4258,12 +4274,12 @@ $("#btnVirt").onclick = async () => {
   let wsl = "";
   if (v.wsl.installed) {
     const distros = v.wsl.distros.map(d => `${esc(d.name)} (v${d.version}, ${esc(d.state)})`).join(", ") || "none";
-    const vhdx = v.wsl.vhdx.map((x, i) => `<div class="dr"><span class="dk mono" style="font-size:11px; word-break:break-all">${esc(x.path)}</span><span class="dv">${fmtBytes(x.bytes)} ${x.bytes > 21474836480 ? `<button class="btn ghost small admin-only" data-vhdx="${esc(x.path)}">Compact</button>` : ""}</span></div>`).join("");
-    wsl = `<div class="dom-sec"><h4>WSL</h4><div class="muted" style="font-size:12px">Distros: ${distros}${v.wsl.mem_cap ? ` · memory cap ${esc(v.wsl.mem_cap)}` : " · no memory cap set"}</div>${vhdx}</div>`;
-  } else wsl = `<div class="dom-sec"><h4>WSL</h4><div class="muted" style="font-size:12px">Not installed.</div></div>`;
+    const vhdx = v.wsl.vhdx.map((x, i) => `<div class="dr"><span class="dk mono" style="font-size:13px; word-break:break-all">${esc(x.path)}</span><span class="dv">${fmtBytes(x.bytes)} ${x.bytes > 21474836480 ? `<button class="btn ghost small admin-only" data-vhdx="${esc(x.path)}">Compact</button>` : ""}</span></div>`).join("");
+    wsl = `<div class="dom-sec"><h4>WSL</h4><div class="muted" style="font-size:13px">Distros: ${distros}${v.wsl.mem_cap ? ` · memory cap ${esc(v.wsl.mem_cap)}` : " · no memory cap set"}</div>${vhdx}</div>`;
+  } else wsl = `<div class="dom-sec"><h4>WSL</h4><div class="muted" style="font-size:13px">Not installed.</div></div>`;
   const sw = v.switches.length ? `<div class="dom-sec"><h4>Hyper-V switches</h4>${v.switches.map(s => `<div class="dr"><span class="dk">${esc(s.name)}</span><span class="dv muted">${esc(s.type)}${s.adapter ? " · " + esc(s.adapter) : ""}</span></div>`).join("")}</div>` : "";
   $("#virtBody").innerHTML = `<div class="dom-verdict">${dFlags(v.flags)}</div>
-    <div class="muted" style="font-size:12px; margin-bottom:6px">VT-x: ${v.vt_enabled ? "on" : "off"} · Hyper-V: ${v.hyperv ? "present" : "no"}</div>
+    <div class="muted" style="font-size:13px; margin-bottom:6px">VT-x: ${v.vt_enabled ? "on" : "off"} · Hyper-V: ${v.hyperv ? "present" : "no"}</div>
     <div class="dom-grid">${wsl}${sw}</div>`;
   $("#virtBody").querySelectorAll("[data-vhdx]").forEach(b => b.onclick = async () => {
     if (!await confirmModal("Compact this virtual disk?", "Shrinks the file to reclaim space (non-destructive). Shut down WSL first (wsl --shutdown) for it to free much.", "Compact")) return;
@@ -4277,8 +4293,8 @@ $("#btnSmartPredict").onclick = async () => {
   const s = await api.smart_predict();
   const lvl = { alert: pill("bad", "Replace soon"), watch: pill("warn", "Watch"), ok: pill("good", "OK") };
   const rows = s.disks.map(d => `<div class="dr"><span class="dk">${lvl[d.level]} <span class="strong">${esc(d.name)}</span>
-    ${d.reasons.length ? `<div class="muted" style="font-size:11px">${esc(d.reasons.join(" · "))}</div>` : ""}</span>
-    <span class="dv muted" style="font-size:11.5px">${d.wear_pct != null ? `wear ${d.wear_pct}% · ` : ""}${d.power_on_hours != null ? `${d.power_on_hours}h · ` : ""}${d.temp_c ? d.temp_c + "°C · " : ""}${d.samples} sample(s)</span></div>`).join("");
+    ${d.reasons.length ? `<div class="muted" style="font-size:13px">${esc(d.reasons.join(" · "))}</div>` : ""}</span>
+    <span class="dv muted" style="font-size:13px">${d.wear_pct != null ? `wear ${d.wear_pct}% · ` : ""}${d.power_on_hours != null ? `${d.power_on_hours}h · ` : ""}${d.temp_c ? d.temp_c + "°C · " : ""}${d.samples} sample(s)</span></div>`).join("");
   $("#smartPredictBody").innerHTML = `<div class="dom-verdict">${dFlags(s.flags)}</div>${rows}`;
 };
 $("#btnBufferbloat").onclick = async () => {
@@ -4314,9 +4330,9 @@ async function loadShellRepairs() {
   $("#repairBody").innerHTML = items.map(r => `
     <div class="toggle-row">
       <div class="t-info">
-        <div class="t-name">${esc(r.label)}${r.admin ? `<span class="muted" style="font-size:11px"> · admin</span>` : ""}</div>
+        <div class="t-name">${esc(r.label)}${r.admin ? `<span class="muted" style="font-size:13px"> · admin</span>` : ""}</div>
         <div class="t-help">${esc(r.fixes)}</div>
-        <div class="t-help mono copy" style="font-size:10.5px; margin-top:2px; opacity:0.8">${esc(r.where)}</div>
+        <div class="t-help mono copy" style="font-size:13px; margin-top:2px; opacity:0.8">${esc(r.where)}</div>
       </div>
       <button class="btn small" data-repair="${r.key}">Repair</button>
     </div>`).join("");
@@ -4372,10 +4388,10 @@ async function loadWpPolicies() {
       <div class="table-wrap" style="max-height:300px"><table>
         <thead><tr><th>Policy</th><th>Type</th><th>Value</th></tr></thead>
         <tbody>${g.settings.map(s => `<tr>
-          <td><div class="strong" style="font-size:12.5px">${esc(s.name)}</div>
-            <div class="muted mono copy" style="font-size:10.5px">${esc(s.key)}</div></td>
-          <td class="muted" style="font-size:11px">${esc(s.type)}</td>
-          <td class="mono copy" style="font-size:11px; word-break:break-all">${esc(s.value)}</td></tr>`).join("")}
+          <td><div class="strong" style="font-size:13px">${esc(s.name)}</div>
+            <div class="muted mono copy" style="font-size:13px">${esc(s.key)}</div></td>
+          <td class="muted" style="font-size:13px">${esc(s.type)}</td>
+          <td class="mono copy" style="font-size:13px; word-break:break-all">${esc(s.value)}</td></tr>`).join("")}
         </tbody></table></div>
     </div>`).join("");
   el.innerHTML = `<div class="dom-flag info" style="margin-bottom:10px">${ico("shield")}<span>${esc(r.summary)}${r.truncated ? " (list capped)" : ""}</span></div>${groups}`;
@@ -4392,9 +4408,9 @@ async function loadWpCorp() {
   if (ag && ag.ok) {
     const rows = ag.present_count
       ? ag.agents.map(a => `<div class="dr">
-          <span class="dk strong">${esc(a.name)} <span class="muted" style="font-size:11px">· ${esc(a.category)}</span></span>
-          <span class="dv">${a.running === true ? pill("good", "running") : a.running === false ? pill("warn", "stopped") : pill("info", "present")}${a.version ? ` <span class="muted mono" style="font-size:11px">v${esc(a.version)}</span>` : ""}${a.detail ? `<div class="muted" style="font-size:11px">${esc(a.detail)}</div>` : ""}</span></div>`).join("")
-      : `<div class="muted" style="font-size:12.5px">No corporate management or security agents detected — looks like a standalone PC.</div>`;
+          <span class="dk strong">${esc(a.name)} <span class="muted" style="font-size:13px">· ${esc(a.category)}</span></span>
+          <span class="dv">${a.running === true ? pill("good", "running") : a.running === false ? pill("warn", "stopped") : pill("info", "present")}${a.version ? ` <span class="muted mono" style="font-size:13px">v${esc(a.version)}</span>` : ""}${a.detail ? `<div class="muted" style="font-size:13px">${esc(a.detail)}</div>` : ""}</span></div>`).join("")
+      : `<div class="muted" style="font-size:13px">No corporate management or security agents detected — looks like a standalone PC.</div>`;
     html += `<div class="card" style="margin-bottom:12px"><h3>Management &amp; security agents <span class="right">${ag.present_count ? pill("info", ag.present_count + " detected") : pill("good", "none")}</span></h3>
       <div class="dom-flag info" style="margin-bottom:8px">${ico("shield")}<span>${esc(ag.summary)}</span></div>${rows}</div>`;
   }
@@ -4434,6 +4450,10 @@ async function loadWpPosture() {
     api.time_status().catch(() => null),
   ]);
 
+  setVerdict("workplace",
+    idn && idn.ok && idn.verdict ? wlSentence(idn.verdict) : "How this PC is managed could not be read.",
+    lic && lic.ok ? `Windows activation: ${wlSentence(lic.status)}` : "Identity, licensing, policy and a managed baseline for standalone PCs.");
+
   // Activation & licensing
   let licCard = `<div class="card"><h3>Activation &amp; licensing</h3>`;
   if (lic && lic.ok) {
@@ -4468,13 +4488,13 @@ async function loadWpPosture() {
   if (gpo && gpo.ok) {
     const gpoList = (s) => s.applied.length
       ? s.applied.map(g => `<div class="dr"><span class="dk strong">${esc(g)}</span><span class="dv good">applied</span></div>`).join("")
-      : `<div class="muted" style="font-size:12px">None applied.</div>`;
-    gpoCard += `<p class="muted" style="font-size:12.5px; margin-bottom:8px">${esc(gpo.summary)}</p>
+      : `<div class="muted" style="font-size:13px">None applied.</div>`;
+    gpoCard += `<p class="muted" style="font-size:13px; margin-bottom:8px">${esc(gpo.summary)}</p>
       ${gpo.computer_needs_admin ? "" : `<div class="dom-sec"><h4>Computer scope</h4>
-        ${gpo.computer.last_applied ? `<div class="muted" style="font-size:11px; margin-bottom:4px">Last applied ${esc(gpo.computer.last_applied)}</div>` : ""}
+        ${gpo.computer.last_applied ? `<div class="muted" style="font-size:13px; margin-bottom:4px">Last applied ${esc(gpo.computer.last_applied)}</div>` : ""}
         ${gpoList(gpo.computer)}</div>`}
       <div class="dom-sec"><h4>User scope</h4>
-        ${gpo.user.last_applied ? `<div class="muted" style="font-size:11px; margin-bottom:4px">Last applied ${esc(gpo.user.last_applied)}</div>` : ""}
+        ${gpo.user.last_applied ? `<div class="muted" style="font-size:13px; margin-bottom:4px">Last applied ${esc(gpo.user.last_applied)}</div>` : ""}
         ${gpoList(gpo.user)}</div>`;
   } else { gpoCard += emptyState("bang", "Couldn't read Group Policy"); }
   gpoCard += `</div>`;
@@ -4507,7 +4527,7 @@ async function loadWpPosture() {
 /* ---- Managed baseline (F5 configurator) ---- */
 function wpBaselineWidget(c) {
   const cur = c.current;
-  if (c.gated) return `<span class="muted" style="font-size:11.5px">${esc(c.gated)}</span>`;
+  if (c.gated) return `<span class="muted" style="font-size:13px">${esc(c.gated)}</span>`;
   if (c.type === "toggle") {
     const on = cur === 1;
     return `<select class="input small" id="bw_${c.key}" style="width:90px">
@@ -4516,7 +4536,7 @@ function wpBaselineWidget(c) {
   }
   if (c.type === "number") {
     const v = cur != null ? cur : c.recommended;
-    return `<input class="input small" type="number" id="bw_${c.key}" min="${c.min}" max="${c.max}" value="${v}" style="width:90px"> <span class="muted" style="font-size:11px">${esc(c.unit || "")}</span>`;
+    return `<input class="input small" type="number" id="bw_${c.key}" min="${c.min}" max="${c.max}" value="${v}" style="width:90px"> <span class="muted" style="font-size:13px">${esc(c.unit || "")}</span>`;
   }
   if (c.type === "choice") {
     return `<select class="input small" id="bw_${c.key}" style="width:auto">${c.options.map(o => `<option value="${o[0]}"${cur === o[0] ? " selected" : ""}>${esc(o[1])}</option>`).join("")}</select>`;
@@ -4549,8 +4569,8 @@ async function loadWpBaseline() {
       <div class="row" style="justify-content:space-between; align-items:flex-start; gap:12px">
         <div style="flex:1; min-width:0">
           <div class="strong">${esc(c.label)}</div>
-          <div class="muted" style="font-size:11.5px; line-height:1.5; margin:2px 0">${esc(c.help)}</div>
-          <div style="font-size:11px">Current: ${wpCurrentText(c)} · <span class="mono" style="opacity:.6">${esc(c.where)}</span></div>
+          <div class="muted" style="font-size:13px; line-height:1.5; margin:2px 0">${esc(c.help)}</div>
+          <div style="font-size:13px">Current: ${wpCurrentText(c)} · <span class="mono" style="opacity:.6">${esc(c.where)}</span></div>
         </div>
         <div class="row" style="gap:6px; align-items:center; flex-shrink:0">
           ${wpBaselineWidget(c)}
@@ -4561,11 +4581,11 @@ async function loadWpBaseline() {
     </div>`).join("");
 
   const pw = (r.password_policy && r.password_policy.length) ? `<div class="card" style="margin-bottom:12px">
-    <h3>Password &amp; lockout policy <span class="right muted" style="font-size:11px">read-only</span></h3>
+    <h3>Password &amp; lockout policy <span class="right muted" style="font-size:13px">read-only</span></h3>
     <div class="dom-sec">${r.password_policy.map(p => wpRow(p.label, `<span class="strong">${esc(p.value)}</span>`)).join("")}</div></div>` : "";
 
   const head = `<div class="card" style="margin-bottom:12px">
-    <p class="muted" style="font-size:12.5px; line-height:1.55; margin-bottom:10px">
+    <p class="muted" style="font-size:13px; line-height:1.55; margin-bottom:10px">
       The policies an admin usually pushes via GPO or Intune — set them here on a standalone PC. Every change shows the
       exact registry key, and <span class="strong">Clear</span> deletes the policy to return to the Windows default.
       <span class="muted">Edition: ${esc(ctx.edition || "—")}${ctx.has_tpm ? " · TPM present" : " · no TPM detected"}</span>
@@ -4609,7 +4629,7 @@ $("#btnJunkScan").onclick = async () => {
   if (!r.categories.length) { $("#junkBody").innerHTML = emptyState("check", "Nothing to clean"); return; }
   $("#junkBody").innerHTML = r.categories.map(c => `
     <label class="pick-row"><input type="checkbox" checked data-junk="${c.id}" data-path="${esc(c.path)}">
-      <span class="p-name">${esc(c.label)}${c.path ? `<div class="mono" style="font-size:10.5px; color:var(--text-3); opacity:0.8">${esc(c.path)}</div>` : ""}</span>
+      <span class="p-name">${esc(c.label)}${c.path ? `<div class="mono" style="font-size:13px; color:var(--text-3); opacity:0.8">${esc(c.path)}</div>` : ""}</span>
       <span class="muted">${fmtBytes(c.size)}</span></label>`).join("")
     + `<div class="row mt"><button class="btn primary" id="btnJunkClean">Clean selected</button>
        <span class="muted" id="junkCleanStatus"></span></div>`;
@@ -4661,7 +4681,7 @@ $("#btnDupScan").onclick = async () => {
         <div class="row" style="justify-content:space-between; margin-bottom:6px">
           <span class="strong">${g.count} copies · ${fmtBytes(g.size)} each · ${fmtBytes(g.wasted)} wasted</span></div>
         ${g.files.map((f, i) => `<div class="an-row"><span class="nm copy" title="${esc(f)}">${esc(f)}</span>
-          ${i === 0 ? `<span class="muted" style="font-size:11px">keep</span>` : `<button class="btn ghost small" data-recycle="${esc(f)}">Recycle</button>`}</div>`).join("")}
+          ${i === 0 ? `<span class="muted" style="font-size:13px">keep</span>` : `<button class="btn ghost small" data-recycle="${esc(f)}">Recycle</button>`}</div>`).join("")}
       </div>`).join("") : emptyState("check", "No duplicates found");
   };
   poll();
@@ -4696,7 +4716,7 @@ async function loadDebloat() {
     return `<div class="drawer-sec">${groups[g]}</div>` + list.map(a => `
       <label class="pick-row"><input type="checkbox" ${g === "bloat" ? "checked" : ""} data-appx="${esc(a.full_name)}">
         <span class="p-name">${esc(a.friendly)} ${g === "bloat" ? `<span class="tag-bloat">bloat</span>` : ""}
-          <span class="muted" style="font-size:11px"> · ${esc(a.publisher)}</span></span></label>`).join("");
+          <span class="muted" style="font-size:13px"> · ${esc(a.publisher)}</span></span></label>`).join("");
   }).join("") + `<div class="row mt"><button class="btn danger" id="btnDebloat">Remove selected</button>
     <span class="muted" id="debloatStatus"></span></div>`;
   $("#btnDebloat").onclick = async () => {
@@ -4717,41 +4737,41 @@ async function scanRemnants() {
   const body = $("#remnantsBody");
   body.innerHTML = `<div class="row"><span class="spin"></span><span class="muted">Scanning installed packages and per-user data folders…</span></div>`;
   const r = await api.scan_appx_remnants();
-  if (!r || !r.ok) { body.innerHTML = `<div class="muted" style="font-size:12.5px">${esc((r && r.error) || "Scan failed.")}</div>`; return; }
+  if (!r || !r.ok) { body.innerHTML = `<div class="muted" style="font-size:13px">${esc((r && r.error) || "Scan failed.")}</div>`; return; }
   renderRemnants(r);
 }
 function renderRemnants(r) {
   const body = $("#remnantsBody");
   const data = r.orphan_data || [], broken = r.broken || [];
   let html = `<div class="row" style="margin-bottom:12px; align-items:center">
-    <span style="font-size:12.5px">${data.length} orphaned data folder${data.length !== 1 ? "s" : ""} · <b>${fmtBytes(r.reclaimable || 0)}</b> reclaimable · ${broken.length} broken registration${broken.length !== 1 ? "s" : ""}</span>
+    <span style="font-size:13px">${data.length} orphaned data folder${data.length !== 1 ? "s" : ""} · <b>${fmtBytes(r.reclaimable || 0)}</b> reclaimable · ${broken.length} broken registration${broken.length !== 1 ? "s" : ""}</span>
     <button class="btn ghost small" id="btnRemnantsRescan" style="margin-left:auto">Re-scan</button></div>`;
 
   if (data.length) {
-    html += `<div class="drawer-sec">Orphaned app-data folders <span class="muted" style="font-weight:400; font-size:11px">— app uninstalled, its data left behind</span></div>`;
+    html += `<div class="drawer-sec">Orphaned app-data folders <span class="muted" style="font-weight:400; font-size:13px">— app uninstalled, its data left behind</span></div>`;
     html += data.map(d => `<label class="pick-row"><input type="checkbox" data-remnant="${esc(d.path)}">
         <span class="p-name">${esc(d.friendly)}
-          <span class="muted" style="font-size:11px"> · ${fmtBytes(d.size)}${d.modified ? ` · last used ${esc(d.modified)}` : ""}</span>
-          <span class="mono" style="display:block; font-size:10.5px; opacity:.65">${esc(d.name)}</span></span>
+          <span class="muted" style="font-size:13px"> · ${fmtBytes(d.size)}${d.modified ? ` · last used ${esc(d.modified)}` : ""}</span>
+          <span class="mono" style="display:block; font-size:13px; opacity:.65">${esc(d.name)}</span></span>
         <button class="btn ghost small" data-reveal="${esc(d.path)}">Reveal</button></label>`).join("");
     html += `<div class="row mt"><button class="btn danger" id="btnRemnantsRemove">Remove selected → Recycle Bin</button>
-      <span class="muted" id="remnantsStatus" style="font-size:12px"></span></div>`;
+      <span class="muted" id="remnantsStatus" style="font-size:13px"></span></div>`;
   }
 
   if (broken.length) {
-    html += `<div class="drawer-sec" style="margin-top:16px">Broken package registrations <span class="muted" style="font-weight:400; font-size:11px">— Windows lists it, but it isn't really installed</span></div>
+    html += `<div class="drawer-sec" style="margin-top:16px">Broken package registrations <span class="muted" style="font-weight:400; font-size:13px">— Windows lists it, but it isn't really installed</span></div>
       <div class="table-wrap"><table><thead><tr><th>Package</th><th>Problem</th><th></th></tr></thead><tbody>` +
       broken.map(b => `<tr>
-        <td class="strong">${esc(b.name)}<div class="muted mono" style="font-size:10.5px">${esc(b.family || b.full_name || "")}</div></td>
+        <td class="strong">${esc(b.name)}<div class="muted mono" style="font-size:13px">${esc(b.family || b.full_name || "")}</div></td>
         <td>${esc(b.reason)}</td>
-        <td style="width:150px">${b.full_name ? `<button class="btn ghost small admin-only" data-clearreg="${esc(b.full_name)}">Clear registration</button>${!r.is_admin ? `<span class="muted" style="font-size:10.5px">needs admin</span>` : ""}` : ""}</td></tr>`).join("") +
+        <td style="width:150px">${b.full_name ? `<button class="btn ghost small admin-only" data-clearreg="${esc(b.full_name)}">Clear registration</button>${!r.is_admin ? `<span class="muted" style="font-size:13px">needs admin</span>` : ""}` : ""}</td></tr>`).join("") +
       `</tbody></table></div>`;
   }
 
   if (!data.length && !broken.length)
-    html += `<div class="muted" style="font-size:12.5px">No Store-app remnants found — nothing left behind.</div>`;
+    html += `<div class="muted" style="font-size:13px">No Store-app remnants found — nothing left behind.</div>`;
   if (r.is_admin === false)
-    html += `<div class="muted" style="font-size:11px; margin-top:12px">Run as admin to scan all users' packages and to clear broken registrations.</div>`;
+    html += `<div class="muted" style="font-size:13px; margin-top:12px">Run as admin to scan all users' packages and to clear broken registrations.</div>`;
 
   body.innerHTML = html;
   $("#btnRemnantsRescan") && ($("#btnRemnantsRescan").onclick = scanRemnants);
@@ -4784,9 +4804,9 @@ async function loadTweaks() {
     return `<div class="card" style="margin-bottom:12px"><h3>${cat}</h3>` + items.map(i => `
       <div class="toggle-row">
         <div class="t-info">
-          <div class="t-name">${esc(i.label)}${i.admin ? `<span class="muted" style="font-size:11px"> · admin</span>` : ""}${i.restart === "reboot" ? `<span class="muted" style="font-size:11px"> · needs reboot</span>` : ""}</div>
+          <div class="t-name">${esc(i.label)}${i.admin ? `<span class="muted" style="font-size:13px"> · admin</span>` : ""}${i.restart === "reboot" ? `<span class="muted" style="font-size:13px"> · needs reboot</span>` : ""}</div>
           <div class="t-help">${esc(i.help)}</div>
-          <div class="t-help mono copy" style="font-size:10.5px; margin-top:2px; opacity:0.8">${esc(i.where)}</div>
+          <div class="t-help mono copy" style="font-size:13px; margin-top:2px; opacity:0.8">${esc(i.where)}</div>
         </div>
         <button class="switch ${i.enabled ? "on" : ""}" role="switch" aria-checked="${i.enabled}" aria-label="${esc(i.label)}" data-tip="Toggle on to apply this tweak · off restores the Windows default${i.restart === "reboot" ? " (needs a reboot)" : i.restart === "explorer" ? " (restarts Explorer)" : ""}" data-tweak="${i.key}" data-restart="${i.restart || ""}"></button>
       </div>`).join("") + `</div>`;
@@ -5054,7 +5074,7 @@ function renderChangelog() {
   const updatePanel = `<div class="cl-update" id="clUpdate">
     <div class="row" style="align-items:center">
       <button class="btn small primary" id="btnCheckUpdate">Check for updates</button>
-      <span class="muted" id="updateMsg" style="font-size:12px">Current version ${esc(CHANGELOG[0].v)}</span>
+      <span class="muted" id="updateMsg" style="font-size:13px">Current version ${esc(CHANGELOG[0].v)}</span>
     </div>
     <div id="updateResult" style="margin-top:8px"></div>
   </div>`;
@@ -5070,7 +5090,7 @@ async function runUpdateCheck() {
   if (!r.ok) { $("#updateMsg").innerHTML = pill("bad", r.error); return; }
   if (!r.configured) {
     $("#updateMsg").textContent = "";
-    $("#updateResult").innerHTML = `<div class="muted" style="font-size:12px">${esc(r.message)}</div>
+    $("#updateResult").innerHTML = `<div class="muted" style="font-size:13px">${esc(r.message)}</div>
       <div class="row" style="margin-top:6px">
         <input class="input" id="updateRepo" placeholder="owner/repo (e.g. yourname/benchly)" style="flex:1; min-width:200px" spellcheck="false">
         <button class="btn small" id="btnSaveRepo">Save</button></div>`;
@@ -5091,7 +5111,7 @@ async function runUpdateCheck() {
       <span>Benchly ${esc(r.latest)} is available (you have ${esc(r.current)}).</span></div>
       <div class="row" style="margin-top:8px; align-items:center">
         ${canAuto ? `<button class="btn small primary" id="btnDoUpdate">Download &amp; install</button>` : ""}
-        <a href="${esc(r.url)}" class="lnk" data-ext="1" style="font-size:12px">View release page</a>
+        <a href="${esc(r.url)}" class="lnk" data-ext="1" style="font-size:13px">View release page</a>
       </div>
       <div class="upd-progress" id="updProgress" style="display:none">
         <div class="upd-stage"><span id="updStage">Starting…</span><span id="updPct" class="muted"></span></div>
