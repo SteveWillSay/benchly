@@ -76,7 +76,7 @@ $o = [ordered]@{}
 $o.printers = Get-CimInstance Win32_Printer |
     Select-Object Name,Default,PrinterStatus,WorkOffline,PortName,DriverName
 $o.jobs = Get-CimInstance Win32_PrintJob |
-    Select-Object Name,Document,Owner,JobStatus,TotalPages,@{n='Submitted';e={$_.TimeSubmitted.ToString('yyyy-MM-dd HH:mm')}}
+    Select-Object Name,Document,Owner,JobStatus,TotalPages,@{n='Submitted';e={$_.TimeSubmitted.ToString('yyyy-MM-dd HH:mm', [Globalization.CultureInfo]::InvariantCulture)}}
 $o.spooler = [string](Get-Service -Name Spooler -ErrorAction SilentlyContinue).Status
 $o
 """

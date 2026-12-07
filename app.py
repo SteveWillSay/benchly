@@ -6,6 +6,7 @@ Entry point: creates the WebView2 window and exposes the Python API bridge.
 import ctypes
 import functools
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -31,6 +32,33 @@ from backend import (metrics, sysinfo, storage, network, security, software, eve
                      updatecenter)
 
 APP_NAME = "Benchly"
+
+# --- opening things outside the app -------------------------------------------------------
+# Nothing run while elevated may be resolved from a place a standard user can write (PATH,
+# the per-user file/protocol associations in HKCU, environment variables). So:
+#  - Explorer is always started by its full path, taken from the Windows API, not from PATH
+#    or %SystemRoot%;
+#  - when Benchly is elevated, links and documents are handed to that Explorer instead of
+#    os.startfile(). Explorer passes them to the desktop shell, which opens them with the
+#    user's own handler at the user's own (unelevated) level.
+_URL_OK = re.compile(r"^https?://[A-Za-z0-9._~:/?#\[\]@!$&'()*+,;=%-]+$")
+_SETTINGS_OK = re.compile(r"^ms-settings:[A-Za-z0-9._?=&%-]*$")
+
+
+def _explorer_exe():
+    buf = ctypes.create_unicode_buffer(260)
+    n = ctypes.windll.kernel32.GetWindowsDirectoryW(buf, 260)
+    if not n or n >= 260:
+        raise OSError("Could not locate the Windows folder.")
+    return os.path.join(buf.value, "explorer.exe")
+
+
+def _shell_open(target):
+    """Open an already-validated link or file with the user's default handler."""
+    if security.is_admin():
+        subprocess.Popen([_explorer_exe(), target])
+    else:
+        os.startfile(target)
 APP_VERSION = "3.0.0"
 
 
@@ -75,10 +103,10 @@ class Api:
         try:
             full = os.path.abspath(str(path))
             if os.path.isfile(full):
-                subprocess.Popen(["explorer", "/select,", full])
+                subprocess.Popen([_explorer_exe(), "/select,", full])
                 return {"ok": True}
             if os.path.isdir(full):
-                subprocess.Popen(["explorer", full])
+                subprocess.Popen([_explorer_exe(), full])
                 return {"ok": True}
             return {"ok": False, "error": "Path not found."}
         except Exception as e:
@@ -90,12 +118,14 @@ class Api:
         try:
             p = str(path)
             if p.startswith(("http://", "https://")):
-                os.startfile(p)
+                if not _URL_OK.match(p):
+                    return {"ok": False, "error": "Refused: that link contains characters that are not allowed."}
+                _shell_open(p)
                 return {"ok": True}
             full = os.path.normpath(os.path.abspath(p))
             outdir = os.path.normpath(report._out_dir())
             if full.lower().startswith(outdir.lower() + os.sep) and full.lower().endswith((".html", ".pdf")):
-                os.startfile(full)
+                _shell_open(full)
                 return {"ok": True}
             return {"ok": False, "error": "Refused: only web links or Benchly report files can be opened."}
         except Exception as e:
@@ -104,9 +134,10 @@ class Api:
     def open_settings(self, uri):
         """Open a Windows Settings deep link (ms-settings: URIs only)."""
         try:
-            if not str(uri).startswith("ms-settings:"):
+            uri = str(uri)
+            if not _SETTINGS_OK.match(uri):
                 return {"ok": False, "error": "Only ms-settings: links are allowed."}
-            os.startfile(uri)
+            _shell_open(uri)
             return {"ok": True}
         except Exception as e:
             return {"ok": False, "error": str(e)}
@@ -188,7 +219,7 @@ class Api:
         """Open the Microsoft Store's own Downloads & updates page. Takes no input —
         the URI is fixed, so the bridge can't be used to launch anything else."""
         try:
-            os.startfile("ms-windows-store://downloadsandupdates")
+            _shell_open("ms-windows-store://downloadsandupdates")
             return {"ok": True}
         except Exception as e:
             return {"ok": False, "error": str(e)}

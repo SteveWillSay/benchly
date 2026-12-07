@@ -54,7 +54,7 @@ marks something that appears or works only when elevated.
 | How | What it does |
 |---|---|
 | **Left rail** | Every page is one click. |
-| **Number keys 1–9** | Jump to the first nine pages; **0** lands on the Toolbox. |
+| **Number keys 1–9** | **1** opens Home, **2–9** jump to a page each; **0** lands on the Toolbox. |
 | **Ctrl + K** | The command palette — fuzzy-search every page *and* action by name, then Enter. |
 | **/** | Focus the current page's filter box · **Esc** clears it. |
 | **Hover anything** | Every control has a plain-English tooltip explaining it before you click. |

@@ -217,7 +217,17 @@ $$(".nav-item").forEach(b => { const t = PAGE_TIPS[b.dataset.page]; if (t) b.set
 
 const PAGES = ["dashboard", "system", "storage", "network", "processes", "software",
                "devices", "health", "events", "toolbox", "security", "fleet", "fixit", "helper", "cleanup", "workplace",
-               "updates", "home"];   // append only — the first ten positions are the 1–9 / 0 number keys
+               "updates", "home"];   // append only — positions 2–10 are the 2–9 / 0 number keys (1 is Home)
+/** The page a number key opens: 1 is Home, 2–9 keep their long-standing pages, 0 is the Toolbox.
+    Live view (PAGES[0]) gave its key to Home in 3.1 and has no number. */
+function keyPage(key) {
+  if (key === "1") return "home";
+  if (key === "0") return "toolbox";
+  return /^[2-9]$/.test(key) ? PAGES[parseInt(key, 10) - 1] : null;
+}
+function pageKey(page) {
+  return ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"].find(k => keyPage(k) === page) || "";
+}
 document.addEventListener("keydown", e => {
   if (e.key === "k" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); openPalette(); return; }
   if (e.key === "Escape" && !$("#appearance-pop").hidden) { setAppearanceOpen(false, true); return; }
@@ -233,9 +243,8 @@ document.addEventListener("keydown", e => {
     if (search) { e.preventDefault(); search.focus(); }
     return;
   }
-  if (e.key === "0") { showPage("toolbox"); return; }
-  const idx = parseInt(e.key, 10) - 1;
-  if (idx >= 0 && idx < 9) showPage(PAGES[idx]);
+  const page = keyPage(e.key);
+  if (page) showPage(page);
 });
 $("#dashAuditLink").onclick = () => showPage("health");
 $("#dashProcLink").onclick = () => showPage("processes");
@@ -5103,10 +5112,9 @@ const PAGE_LABELS = { dashboard: "Live view", system: "System", storage: "Storag
 const PALETTE_ITEMS = [
   // Pages in the order the tabs show them (Home first); the hint is the page's number key.
   ...$$("#nav .nav-item[data-page]").map(b => b.dataset.page).filter(p => PAGES.includes(p)).map(p => {
-    const i = PAGES.indexOf(p);
     return {
       cat: "Pages", icon: "chev", label: PAGE_LABELS[p] || p,
-      hint: i === 9 ? "0" : i < 9 ? String(i + 1) : "", run: () => showPage(p),
+      hint: pageKey(p), run: () => showPage(p),
     };
   }),
   { cat: "Actions", icon: "shield", label: "Check a file on VirusTotal", run: () => { showPage("security"); $("#btnVtBrowse").click(); } },

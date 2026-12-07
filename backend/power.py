@@ -159,7 +159,7 @@ def wake_history(days=7):
         "Get-WinEvent -FilterHashtable @{LogName='System'; "
         "ProviderName='Microsoft-Windows-Kernel-Power'; Id=1; "
         "StartTime=(Get-Date).AddDays(-__DAYS__)} -MaxEvents 60 -ErrorAction SilentlyContinue | "
-        "Select-Object @{n='Time';e={$_.TimeCreated.ToString('yyyy-MM-dd HH:mm')}},"
+        "Select-Object @{n='Time';e={$_.TimeCreated.ToString('yyyy-MM-dd HH:mm', [Globalization.CultureInfo]::InvariantCulture)}},"
         "@{n='Msg';e={$_.Message}}"
     ).replace("__DAYS__", str(days))
     rows = as_list(ps_json(cmd, timeout=40, depth=2))

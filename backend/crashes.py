@@ -83,7 +83,7 @@ $start = (Get-Date).AddDays(-90)
 $o.bugchecks = Get-WinEvent -FilterHashtable @{ LogName='System'; Id=1001;
         ProviderName='Microsoft-Windows-WER-SystemErrorReporting'; StartTime=$start } -MaxEvents 25 -ErrorAction SilentlyContinue |
     ForEach-Object { [pscustomobject]@{
-        Time = $_.TimeCreated.ToString('yyyy-MM-dd HH:mm')
+        Time = $_.TimeCreated.ToString('yyyy-MM-dd HH:mm', [Globalization.CultureInfo]::InvariantCulture)
         Code = if ($_.Properties.Count -gt 0) { [string]$_.Properties[0].Value } else { '' }
         Dump = if ($_.Properties.Count -gt 1) { [string]$_.Properties[1].Value } else { '' }
     } }
@@ -91,13 +91,13 @@ $kp = Get-WinEvent -FilterHashtable @{ LogName='System'; Id=41;
         ProviderName='Microsoft-Windows-Kernel-Power'; StartTime=$start } -MaxEvents 60 -ErrorAction SilentlyContinue
 $o.dirty = ($kp | Measure-Object).Count
 $o.kpower = $kp | Select-Object -First 25 | ForEach-Object { [pscustomobject]@{
-        Time = $_.TimeCreated.ToString('yyyy-MM-dd HH:mm')
+        Time = $_.TimeCreated.ToString('yyyy-MM-dd HH:mm', [Globalization.CultureInfo]::InvariantCulture)
         Bugcheck = if ($_.Properties.Count -gt 0) { [string]$_.Properties[0].Value } else { '0' }
     } }
 $o.appcrashes = Get-WinEvent -FilterHashtable @{ LogName='Application'; Id=1000;
         ProviderName='Application Error'; StartTime=$start } -MaxEvents 200 -ErrorAction SilentlyContinue |
     ForEach-Object { [pscustomobject]@{
-        Time   = $_.TimeCreated.ToString('yyyy-MM-dd HH:mm')
+        Time   = $_.TimeCreated.ToString('yyyy-MM-dd HH:mm', [Globalization.CultureInfo]::InvariantCulture)
         App    = if ($_.Properties.Count -gt 0) { [string]$_.Properties[0].Value } else { '?' }
         Module = if ($_.Properties.Count -gt 3) { [string]$_.Properties[3].Value } else { '?' }
     } }

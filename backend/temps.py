@@ -114,7 +114,7 @@ def gpu_forensics():
     tdr = as_list(ps_json(
         "Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName='Display'; Id=4101; "
         "StartTime=(Get-Date).AddDays(-30)} -MaxEvents 50 -ErrorAction SilentlyContinue | "
-        "Select-Object @{n='Time';e={$_.TimeCreated.ToString('yyyy-MM-dd HH:mm')}}", timeout=30))
+        "Select-Object @{n='Time';e={$_.TimeCreated.ToString('yyyy-MM-dd HH:mm', [Globalization.CultureInfo]::InvariantCulture)}}", timeout=30))
     tdr_times = [t.get("Time") for t in tdr if t.get("Time")]
 
     flags = []

@@ -9,16 +9,16 @@ from .ps import ps_json, as_list
 _RELIABILITY_PS = r"""
 $o = [ordered]@{}
 $o.metrics = Get-CimInstance Win32_ReliabilityStabilityMetrics -ErrorAction SilentlyContinue |
-    Select-Object @{n='Date';e={ $_.TimeGenerated.ToString('yyyy-MM-dd') }}, SystemStabilityIndex |
+    Select-Object @{n='Date';e={ $_.TimeGenerated.ToString('yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture) }}, SystemStabilityIndex |
     Sort-Object Date | Select-Object -Last 30
 $o.records = Get-CimInstance Win32_ReliabilityRecords -ErrorAction SilentlyContinue |
     Select-Object SourceName,EventIdentifier,ProductName,
-                  @{n='Time';e={ $_.TimeGenerated.ToString('yyyy-MM-dd HH:mm') }},
+                  @{n='Time';e={ $_.TimeGenerated.ToString('yyyy-MM-dd HH:mm', [Globalization.CultureInfo]::InvariantCulture) }},
                   @{n='Msg';e={ if ($_.Message) { $_.Message.Substring(0,[Math]::Min(160,$_.Message.Length)) } else { $_.ProductName } }} |
     Select-Object -First 80
 $start = (Get-Date).AddDays(-90)
 $o.whea = Get-WinEvent -FilterHashtable @{ LogName='System'; ProviderName='Microsoft-Windows-WHEA-Logger'; StartTime=$start } -MaxEvents 40 -ErrorAction SilentlyContinue |
-    Select-Object @{n='Time';e={ $_.TimeCreated.ToString('yyyy-MM-dd HH:mm') }}, Id, LevelDisplayName,
+    Select-Object @{n='Time';e={ $_.TimeCreated.ToString('yyyy-MM-dd HH:mm', [Globalization.CultureInfo]::InvariantCulture) }}, Id, LevelDisplayName,
                   @{n='Msg';e={ if ($_.Message) { $_.Message.Substring(0,[Math]::Min(160,$_.Message.Length)) } else { '' } }}
 $o
 """

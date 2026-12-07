@@ -44,7 +44,7 @@ def boot_performance(history_limit=20):
     # Uptime + last boot (works without admin).
     base = ps_json(
         "$os = Get-CimInstance Win32_OperatingSystem; [pscustomobject]@{ "
-        "LastBoot=$os.LastBootUpTime.ToString('yyyy-MM-dd HH:mm'); "
+        "LastBoot=$os.LastBootUpTime.ToString('yyyy-MM-dd HH:mm', [Globalization.CultureInfo]::InvariantCulture); "
         "UptimeHours=[math]::Round(((Get-Date) - $os.LastBootUpTime).TotalHours,1) }",
         timeout=20) or {}
 
@@ -67,7 +67,7 @@ def boot_performance(history_limit=20):
         f"Get-WinEvent -FilterHashtable @{{ LogName='{_LOG}'; Id=100 }} -MaxEvents {int(history_limit)} "
         "-ErrorAction SilentlyContinue | ForEach-Object { $x=[xml]$_.ToXml(); $d=@{}; "
         "foreach ($n in $x.Event.EventData.Data) { $d[$n.Name]=$n.'#text' }; "
-        "[pscustomobject]@{ Time=$_.TimeCreated.ToString('yyyy-MM-dd HH:mm'); "
+        "[pscustomobject]@{ Time=$_.TimeCreated.ToString('yyyy-MM-dd HH:mm', [Globalization.CultureInfo]::InvariantCulture); "
         "BootDuration=$d['BootDuration']; MainPath=$d['MainPathBootTime']; "
         "PostBoot=$d['BootPostBootTime']; Degradation=$d['BootIsDegradation'] } }"
     )
@@ -87,7 +87,7 @@ def boot_performance(history_limit=20):
         f"Get-WinEvent -FilterHashtable @{{ LogName='{_LOG}'; Id={ids} }} -MaxEvents 60 "
         "-ErrorAction SilentlyContinue | ForEach-Object { $x=[xml]$_.ToXml(); $d=@{}; "
         "foreach ($n in $x.Event.EventData.Data) { $d[$n.Name]=$n.'#text' }; "
-        "[pscustomobject]@{ Id=$_.Id; Time=$_.TimeCreated.ToString('yyyy-MM-dd HH:mm'); "
+        "[pscustomobject]@{ Id=$_.Id; Time=$_.TimeCreated.ToString('yyyy-MM-dd HH:mm', [Globalization.CultureInfo]::InvariantCulture); "
         "Name=$d['Name']; Friendly=$d['FriendlyName']; TotalTime=$d['TotalTime'] } }"
     )
     seen = set()

@@ -68,7 +68,7 @@ def remote_access_audit():
 
     new_accounts = as_list(ps_json(
         "Get-LocalUser -ErrorAction SilentlyContinue | Where-Object { $_.Enabled } | "
-        "Select-Object Name,@{n='Created';e={ if ($_.PasswordLastSet) { $_.PasswordLastSet.ToString('yyyy-MM-dd') } else { '' } }},Description", timeout=30))
+        "Select-Object Name,@{n='Created';e={ if ($_.PasswordLastSet) { $_.PasswordLastSet.ToString('yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture) } else { '' } }},Description", timeout=30))
     accounts = [{"name": a.get("Name"), "created": a.get("Created"), "desc": a.get("Description") or ""}
                 for a in new_accounts]
 

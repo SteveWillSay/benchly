@@ -189,7 +189,7 @@ $total = $searcher.GetTotalHistoryCount()
 $n = [Math]::Min(80, $total)
 if ($n -gt 0) {
     $searcher.QueryHistory(0, $n) | Where-Object { $_.ResultCode -eq 2 -and $_.Title } | ForEach-Object {
-        [pscustomobject]@{ Title = $_.Title; Date = $_.Date.ToString('yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture) }
+        [pscustomobject]@{ Title = $_.Title; Date = $_.Date.ToLocalTime().ToString('yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture) }
     }
 }
 """

@@ -143,7 +143,7 @@ def mark_freeze(window_secs=90):
         "$end=Get-Date; $start=$end.AddSeconds(-__W__); "
         "Get-WinEvent -FilterHashtable @{LogName='System','Application'; StartTime=$start; EndTime=$end; "
         "Level=1,2,3} -MaxEvents 60 -ErrorAction SilentlyContinue | "
-        "Select-Object @{n='Time';e={$_.TimeCreated.ToString('HH:mm:ss')}},"
+        "Select-Object @{n='Time';e={$_.TimeCreated.ToString('HH:mm:ss', [Globalization.CultureInfo]::InvariantCulture)}},"
         "@{n='Level';e={$_.LevelDisplayName}},@{n='Provider';e={$_.ProviderName}},"
         "Id,@{n='Msg';e={($_.Message -split \"`r?`n\")[0]}}"
     ).replace("__W__", str(window_secs))

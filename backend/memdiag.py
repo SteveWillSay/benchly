@@ -7,7 +7,7 @@ from .ps import ps_json, as_list, CREATE_NO_WINDOW
 _RESULTS_PS = r"""
 Get-WinEvent -FilterHashtable @{ LogName='System';
         ProviderName='Microsoft-Windows-MemoryDiagnostics-Results' } -MaxEvents 5 -ErrorAction SilentlyContinue |
-    Select-Object @{n='Time';e={$_.TimeCreated.ToString('yyyy-MM-dd HH:mm')}},
+    Select-Object @{n='Time';e={$_.TimeCreated.ToString('yyyy-MM-dd HH:mm', [Globalization.CultureInfo]::InvariantCulture)}},
                   Id,
                   @{n='Msg';e={ if ($_.Message) { $_.Message.Substring(0, [Math]::Min(300, $_.Message.Length)) } else { '' } }}
 """

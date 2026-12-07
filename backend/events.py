@@ -6,7 +6,7 @@ _EVENTS_PS = r"""
 $start = (Get-Date).AddDays(-__DAYS__)
 Get-WinEvent -FilterHashtable @{ LogName = 'System','Application'; Level = 1,2,3; StartTime = $start } `
     -MaxEvents __MAX__ -ErrorAction SilentlyContinue |
-    Select-Object @{n='Time';e={$_.TimeCreated.ToString('yyyy-MM-dd HH:mm:ss')}},
+    Select-Object @{n='Time';e={$_.TimeCreated.ToString('yyyy-MM-dd HH:mm:ss', [Globalization.CultureInfo]::InvariantCulture)}},
                   LogName, LevelDisplayName, ProviderName, Id,
                   @{n='Msg';e={ if ($_.Message) { $_.Message.Substring(0, [Math]::Min(400, $_.Message.Length)) } else { '' } }}
 """

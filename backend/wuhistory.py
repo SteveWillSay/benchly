@@ -124,7 +124,7 @@ def wu_history(limit=40):
         "$count = [Math]::Min($searcher.GetTotalHistoryCount(), %d); "
         "if ($count -le 0) { '[]' } else { "
         "$searcher.QueryHistory(0, $count) | ForEach-Object { [pscustomobject]@{ "
-        "Title=$_.Title; Date=$_.Date.ToString('yyyy-MM-dd HH:mm', [Globalization.CultureInfo]::InvariantCulture); "
+        "Title=$_.Title; Date=$_.Date.ToLocalTime().ToString('yyyy-MM-dd HH:mm', [Globalization.CultureInfo]::InvariantCulture); "
         "Operation=[int]$_.Operation; ResultCode=[int]$_.ResultCode; "
         "HResult=[int]$_.HResult } } }"
     ) % int(limit)
@@ -157,8 +157,8 @@ def wu_health():
     cmd = (
         "$o = [ordered]@{}; "
         "try { $au = (New-Object -ComObject Microsoft.Update.AutoUpdate).Results; "
-        "$o.last_search = if ($au.LastSearchSuccessDate) { $au.LastSearchSuccessDate.ToString('yyyy-MM-dd HH:mm', [Globalization.CultureInfo]::InvariantCulture) } else { $null }; "
-        "$o.last_install = if ($au.LastInstallationSuccessDate) { $au.LastInstallationSuccessDate.ToString('yyyy-MM-dd HH:mm', [Globalization.CultureInfo]::InvariantCulture) } else { $null } } "
+        "$o.last_search = if ($au.LastSearchSuccessDate) { $au.LastSearchSuccessDate.ToLocalTime().ToString('yyyy-MM-dd HH:mm', [Globalization.CultureInfo]::InvariantCulture) } else { $null }; "
+        "$o.last_install = if ($au.LastInstallationSuccessDate) { $au.LastInstallationSuccessDate.ToLocalTime().ToString('yyyy-MM-dd HH:mm', [Globalization.CultureInfo]::InvariantCulture) } else { $null } } "
         "catch { $o.last_search = $null; $o.last_install = $null }; "
         f"$o.services = Get-Service -Name @('{svc_filter}') -ErrorAction SilentlyContinue | "
         "Select-Object Name,Status,StartType; $o"

@@ -63,7 +63,7 @@ foreach ($s in ($stores -split ';')) {
     [pscustomobject]@{
       Store=$s; Subject=$_.Subject; Issuer=$_.Issuer; Thumbprint=$_.Thumbprint;
       Friendly=$_.FriendlyName;
-      NotAfter=$_.NotAfter.ToString('yyyy-MM-dd');
+      NotAfter=$_.NotAfter.ToString('yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture);
       Sig=$_.SignatureAlgorithm.FriendlyName; KeySize=$ks
     }
   }

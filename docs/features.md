@@ -5,7 +5,7 @@ just want the highlights, the [README](../README.md) has those. And if you're wo
 whether a particular button is safe to press, [privacy-and-safety.md](privacy-and-safety.md)
 is the page you actually want.
 
-Pages live down the left rail. Number keys **1–9** jump to the first nine, **0** lands on
+Pages live down the left rail. Number key **1** opens Home, **2–9** jump to the pages they always have, **0** lands on
 the Toolbox, and **Ctrl + K** searches every page and action by name.
 
 Two things hold across every page below. **Hover almost anything — a page, a button, a tweak
