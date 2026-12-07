@@ -31,14 +31,15 @@ attention, worst first, each with one button that takes you to the right place. 
 sections on the left rail (Home, Inspect, Protect, Fix, Manage) hold the rest, with each
 section's pages as tabs across the top.
 
-The **Live view** tab under Home is the ten-second glance: live CPU, RAM, disk and network graphs that tick
-once a second, a per-core grid, a **health-score ring**, and whatever's hogging the machine
-right now. It's the "is anything obviously on fire?" view.
+The **Live view** tab under Home is what the PC is doing right now: one sentence naming anything
+that is working hard, processor, memory, drive and network graphs that update once a second, a
+grid of processor threads, and the busiest processes. Every other page starts the same way, with
+one sentence that says what it found.
 
 Three things make the rest of the app quick to learn:
 
-- **The left rail is everything.** Each page is one click. Or tap a **number key** (`1`–`9`,
-  and `0` for the Toolbox) to jump straight there.
+- **The left rail is everything.** Each page is one click. Or tap a **number key** (`1` for
+  Home, `2`–`9` for the pages they have always opened, and `0` for the Toolbox) to jump straight there.
 - **Ctrl + K opens the command palette** — start typing and it fuzzy-searches every page *and*
   every action by name. If you know what you want but not where it lives, this is the fastest
   way to it.
@@ -70,8 +71,8 @@ You don't need to learn every page. Here are the common calls and exactly where 
 
 ### "This PC feels slow."
 
-1. **Home → Live view** first — is something pegging CPU, RAM or disk right now? The top-processes
-   card names it.
+1. **Home → Live view** first — is something pegging CPU, RAM or disk right now? The verdict says
+   so, and **Busiest processes** names it.
 2. **Toolbox → Performance snapshot** takes a 30-second capture of the worst CPU, memory and
    disk offenders and overall pressure — paste-ready for a ticket.
 3. If it's *intermittent*, the **Toolbox → gremlin hunters** catch what's gone by the time you

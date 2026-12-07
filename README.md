@@ -58,9 +58,10 @@ Everything lives on the pages down the left. Tap a number key to jump to one, or
 
 **Get the lay of the land.** **Home** opens with one sentence that says how this PC is doing, then lists what needs
 attention, worst first, each with one button that takes you to the right place. Its **Live view**
-tab is the ten-second glance — CPU, RAM,
-disk and network graphs that genuinely tick once a second, a per-core grid, a health-score
-ring, and whatever's hogging the machine right now. **System** is the full inventory, down
+tab is what the PC is doing right now — one sentence naming anything that is working hard,
+processor, memory, drive and network graphs that genuinely tick once a second, a grid of
+processor threads, and the busiest processes. Every page opens the same way: one sentence that
+says what it found. **System** is the full inventory, down
 to each RAM stick's part number — and, for the overclockers, GPU clocks with the live
 throttle reason and a history of driver resets. **Storage** reads honest SMART health,
 temperature and wear, *forecasts* which drive is heading for failure, then lets you dig into
@@ -99,7 +100,7 @@ button. It asks **Windows Update** what's pending (through Windows' own update s
 WSUS-managed PC only reports what's been approved for it), finds newer versions of your
 **installed apps** two ways — winget, plus a check against each vendor's own official source
 that still works on locked-down machines where winget is blocked — and looks for a newer
-**Benchly** while it's there. One verdict, four tiles, and you choose which sources it uses.
+**Benchly** while it's there. One verdict, then what it found, worst first, and you choose which sources it uses.
 Nothing is checked until you press the button, every install asks first, and Windows still
 installs its own updates.
 

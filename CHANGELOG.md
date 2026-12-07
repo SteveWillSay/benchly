@@ -4,6 +4,52 @@ Every release of Benchly, newest first. Dates are when each build was cut.
 Versioning is semantic-ish: minor versions add features, patch versions fix and polish.
 The same notes show up in the app — click the version number in the corner for "What's new".
 
+## Unreleased
+
+The second step of the redesign: every page now starts the way Home does, and the Updates, Health
+audit, Event log, Devices and Live view pages are rebuilt in the same style.
+
+### Added
+- **Every page opens with a verdict.** One plain sentence at the top says what the page found
+  ("2 drives are nearly full", "Windows Security is on and up to date"), with when it was checked
+  beside it.
+- **Tests.** A small test suite covers the PowerShell quoting helper and the updater's file checks.
+
+### Changed
+- **Updates page: verdict, then rows.** The four tiles and the tabs are gone. What was found is
+  listed worst first — a pending restart, Windows updates, the Windows Update service, apps,
+  Benchly — and each row opens to its detail in place. Sources are switches under the verdict, and
+  **History and health** is its own view with a way back. Nothing is checked until you ask.
+- **Health audit, Event log and Devices** list their findings as rows, worst first, with the score
+  and explanations in a side column.
+- **Live view shows live readings only.** The verdict names what is working hard right now
+  (processor, memory or a full drive) and only changes after five readings in a row, so it does
+  not flicker. The health ring and "At a glance" moved out: the score lives on Health audit, the
+  PC's facts on Home.
+- **Home is on number key 1.** Keys 2–9 and 0 open the pages they always have; Live view, which used to be on 1, is one click away as Home's second tab.
+- **No more small print.** Text that was 10–12px is now 13px throughout.
+- **Dates read correctly everywhere.** Dates read from Windows are parsed the same way whatever
+  the PC's regional format, and Windows Update times are shown in local time.
+
+### Fixed
+- **Updating a copy in Program Files.** The update could fail because the path was cut at the
+  space in "Program Files". Choosing **No** on the Windows permission prompt now leaves Benchly
+  open with a clear message instead of closing it.
+- **Windows contrast themes:** processor-thread cells and the chart colour keys on Live view stay
+  visible.
+
+### Security
+- **PowerShell quoting is complete.** Values passed to PowerShell are now quoted against every
+  character PowerShell treats as a quotation mark, not only the plain apostrophe (issue #11).
+- **The updater re-checks the file it is about to run.** The downloaded build is locked, hashed
+  again and held until the new version is running, and it is downloaded into a folder of its own
+  (part of issue #3; code signing is still to come).
+- **Nothing is looked up by name when Benchly is elevated.** PowerShell and Explorer are started
+  from their full Windows paths, and links and Settings pages are checked against an allow-list
+  before they are opened.
+- **Build tooling:** Pillow 13.0.0, which clears every open advisory (issue #10). Pillow is only
+  used to draw the icon; it is not in the app.
+
 ## [3.0.0] — 2026-12-06
 
 "Triage" — Benchly redesigned from the ground up. This release is the foundation: the new look, the

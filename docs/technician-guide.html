@@ -167,7 +167,7 @@ marks something that appears or works only when elevated.</p>
 </tr>
 <tr>
 <td><strong>Number keys 1–9</strong></td>
-<td>Jump to the first nine pages; <strong>0</strong> lands on the Toolbox.</td>
+<td><strong>1</strong> opens Home, <strong>2–9</strong> jump to a page each; <strong>0</strong> lands on the Toolbox.</td>
 </tr>
 <tr>
 <td><strong>Ctrl + K</strong></td>
@@ -199,18 +199,22 @@ attention, worst first, each with one button that takes you to the right place. 
 marked Urgent, Look at, Note or Passed (a shape and a word). Home only reads and navigates. The
 pages are grouped into five sections on the left rail (Home, Inspect, Protect, Fix, Manage), each
 with its pages as tabs.</p>
-<p><strong>Live view</strong> (the second tab under Home, key <strong>1</strong>) is your ten-second glance — the stuff you check
-before you've sat down.</p>
+<p><strong>Live view</strong> (the second tab under Home; it has no number key now that <strong>1</strong> opens Home) is what the PC is
+doing right now.</p>
 <ul>
-<li><strong>Live vitals</strong> — CPU, RAM, disk I/O and network, each on a one-second sparkline (the loop
-  pauses when the window's hidden).</li>
-<li><strong>Status pills</strong> (top) — uptime, C: free, memory, antivirus, disks, updates, pending-reboot.</li>
-<li><strong>Health ring</strong> — the same score the Health Audit computes, with a grade; <strong>Details ›</strong> jumps
-  to Health audit.</li>
-<li><strong>Logical cores</strong> — every thread's load at a glance.</li>
-<li><strong>Top processes</strong> — what's eating CPU/RAM now; <strong>All ›</strong> jumps to Processes.</li>
-<li><strong>At a glance / Volumes</strong> — machine summary; click a volume bar to drop into the space analyzer.</li>
+<li><strong>Verdict</strong> — names what is working hard (processor at 85% or more, memory at 90% or more, or
+  under 8% free on C:), otherwise "Nothing is working hard right now." It changes only after five
+  readings in a row agree.</li>
+<li><strong>Processor, Memory, Drive activity, Network</strong> — each with a one-second graph (the loop pauses
+  when the window is hidden).</li>
+<li><strong>Processor threads</strong> — every thread's load at a glance.</li>
+<li><strong>Busiest processes</strong> — what is using the processor and memory now; <strong>All processes</strong> jumps to
+  Processes.</li>
+<li><strong>Drives</strong> — click a drive's bar to drop into the space analyzer.</li>
 </ul>
+<p>The health score and its ring are on <strong>Health audit</strong>; the machine summary is on <strong>Home</strong>.</p>
+<p>Every page now opens the same way: a one-sentence verdict, then when it was checked. On Health
+audit, Event log, Devices and Updates the findings are rows, worst first.</p>
 <h2 id="5-system">5. System</h2>
 <p>The deep inventory — everything the machine actually <em>is</em>. Make/model/serial, OS edition and
 build, CPU with live clocks, <strong>every RAM module</strong> on its own row (slot, size, speed, part
@@ -382,40 +386,43 @@ one-click jump to the right Windows setting. <strong>Refresh</strong> re-runs it
 and Benchly asks every source at once; each result appears as its source answers, so the quick
 ones don't wait for Windows Update.</p>
 <ul>
-<li><strong>Sources</strong> (the chips under the title) choose what a check uses. Your choice is remembered
+<li><strong>Sources</strong> (the switches under the verdict) choose what a check uses. Your choice is remembered
   per PC — it doesn't follow a roaming profile to another machine.<ul>
 <li><strong>Windows Update</strong> — asks Windows' own update service what's pending. It uses whichever
   server the PC is set up for — Microsoft Update, or your <strong>WSUS</strong> server on a managed PC —
   so a managed machine only reports what its administrators have approved.</li>
-<li><strong>Apps · winget</strong> — the Windows Package Manager, for every installed app its catalogue
+<li><strong>Apps via winget</strong> — the Windows Package Manager, for every installed app its catalogue
   recognises. <strong>Off by default on a managed PC</strong> (domain- or Entra-joined, or pointed at
   WSUS), where endpoint protection often blocks it. Switch it on if your organisation allows.</li>
-<li><strong>Apps · official sources</strong> — Benchly's own check of a curated list of common apps against
+<li><strong>Apps via official sources</strong> — Benchly's own check of a curated list of common apps against
   each vendor's version endpoint or GitHub Releases. No package manager is involved, so it
   works where winget is blocked.</li>
 <li><strong>Benchly</strong> — whether there's a newer build of Benchly itself.</li>
 </ul>
 </li>
-<li><strong>The verdict and the four tiles</strong> — Windows, Apps, Benchly and Restart — are the headline.
-  Click a tile to jump to its detail. The badge on the left rail shows the total found.
-  <strong>Up to date</strong> means everything that was asked answered. If a source failed, or an app's
-  latest version couldn't be fetched, the tile reads <strong>Partly checked</strong> (or <strong>Couldn't check</strong>)
-  and the verdict names what's missing — press <strong>Check again</strong> to retry. <strong>Not compared</strong> means
-  the sources answered but none of the apps they cover are installed on this PC.</li>
-<li><strong>Windows</strong> tab — each pending update with its type (security, driver, definitions, feature…),
-  severity, size, a <strong>KB</strong> link to Microsoft's article, and whether it needs a restart; optional
-  updates are tagged. The strip above the list names the update source and when Windows last
-  scanned and installed on its own. If the search fails, the error code is decoded into plain
-  English with what to try. <strong>Open Windows Update</strong> hands over to Settings — <em>Benchly reports
-  what's pending; Windows installs it.</em></li>
-<li><strong>Apps</strong> tab — one merged list. An app both sources know about appears once, tagged with who
+<li><strong>The verdict and the rows</strong> are the headline. The verdict is one sentence; under it, each
+  thing found is a row, worst first: a pending restart, Windows updates, the Windows Update
+  service, apps, Benchly. Open a row to see its detail in place. The badge on the left rail shows
+  the total found. <strong>Up to date</strong> means everything that was asked answered. If a source failed,
+  or an app's latest version couldn't be fetched, its row reads <strong>Partly checked</strong> (or <strong>Couldn't
+  check</strong>) and the verdict names what's missing — press <strong>Check again</strong> to retry. <strong>Not
+  compared</strong> means the sources answered but none of the apps they cover are installed on this PC.</li>
+<li><strong>Windows updates</strong> row — each pending update with its type (security, driver, definitions,
+  feature…), severity, size, a <strong>KB</strong> link to Microsoft's article, and whether it needs a
+  restart; optional updates are tagged. It names the update source and when Windows last scanned
+  and installed on its own. If the search fails, the error code is decoded into plain English
+  with what to try. <strong>Open Windows Update</strong> hands over to Settings — <em>Benchly reports what's
+  pending; Windows installs it.</em></li>
+<li><strong>Apps</strong> row — one merged list. An app both sources know about appears once, tagged with who
   found it. <strong>Update</strong> runs winget for that one app; <strong>Update all via winget</strong> does every app
   winget can, streaming its output; <strong>Site</strong> / <strong>Get x.y.z</strong> opens the vendor's official download
   page in your browser; <strong>Microsoft Store updates</strong> opens the Store's own update page. Every
   install asks first, and Benchly will only update an app winget itself has just listed.</li>
-<li><strong>History &amp; health</strong> tab — whether a restart is owed (with <strong>Restart now</strong>, after a warning),
-  the recent Windows Update history with result codes decoded, and the health of the update
-  services. It's the Toolbox's Update doctor, in the place you'd look for it.</li>
+<li><strong>Restart</strong> row — shown when a restart is owed, with <strong>Restart this PC</strong> (it asks first).</li>
+<li><strong>History and health</strong> (opened from the side column) — the recent Windows Update history
+  with result codes decoded, the health of the update services, and the restart button again
+  when a restart is owed. It's the Toolbox's Update doctor,
+  in the place you'd look for it. <strong>Back to updates</strong> returns to the list.</li>
 </ul>
 <p>Nothing is checked until you press the button — every source is a network lookup — and nothing
 is installed without a confirm.</p>

@@ -76,17 +76,23 @@ marked Urgent, Look at, Note or Passed (a shape and a word). Home only reads and
 pages are grouped into five sections on the left rail (Home, Inspect, Protect, Fix, Manage), each
 with its pages as tabs.
 
-**Live view** (the second tab under Home, key **1**) is your ten-second glance — the stuff you check
-before you've sat down.
+**Live view** (the second tab under Home; it has no number key now that **1** opens Home) is what the PC is
+doing right now.
 
-- **Live vitals** — CPU, RAM, disk I/O and network, each on a one-second sparkline (the loop
-  pauses when the window's hidden).
-- **Status pills** (top) — uptime, C: free, memory, antivirus, disks, updates, pending-reboot.
-- **Health ring** — the same score the Health Audit computes, with a grade; **Details ›** jumps
-  to Health audit.
-- **Logical cores** — every thread's load at a glance.
-- **Top processes** — what's eating CPU/RAM now; **All ›** jumps to Processes.
-- **At a glance / Volumes** — machine summary; click a volume bar to drop into the space analyzer.
+- **Verdict** — names what is working hard (processor at 85% or more, memory at 90% or more, or
+  under 8% free on C:), otherwise "Nothing is working hard right now." It changes only after five
+  readings in a row agree.
+- **Processor, Memory, Drive activity, Network** — each with a one-second graph (the loop pauses
+  when the window is hidden).
+- **Processor threads** — every thread's load at a glance.
+- **Busiest processes** — what is using the processor and memory now; **All processes** jumps to
+  Processes.
+- **Drives** — click a drive's bar to drop into the space analyzer.
+
+The health score and its ring are on **Health audit**; the machine summary is on **Home**.
+
+Every page now opens the same way: a one-sentence verdict, then when it was checked. On Health
+audit, Event log, Devices and Updates the findings are rows, worst first.
 
 ## 5. System
 
@@ -270,38 +276,41 @@ One check for everything on the machine that can be out of date. Press **Check f
 and Benchly asks every source at once; each result appears as its source answers, so the quick
 ones don't wait for Windows Update.
 
-- **Sources** (the chips under the title) choose what a check uses. Your choice is remembered
+- **Sources** (the switches under the verdict) choose what a check uses. Your choice is remembered
   per PC — it doesn't follow a roaming profile to another machine.
     - **Windows Update** — asks Windows' own update service what's pending. It uses whichever
       server the PC is set up for — Microsoft Update, or your **WSUS** server on a managed PC —
       so a managed machine only reports what its administrators have approved.
-    - **Apps · winget** — the Windows Package Manager, for every installed app its catalogue
+    - **Apps via winget** — the Windows Package Manager, for every installed app its catalogue
       recognises. **Off by default on a managed PC** (domain- or Entra-joined, or pointed at
       WSUS), where endpoint protection often blocks it. Switch it on if your organisation allows.
-    - **Apps · official sources** — Benchly's own check of a curated list of common apps against
+    - **Apps via official sources** — Benchly's own check of a curated list of common apps against
       each vendor's version endpoint or GitHub Releases. No package manager is involved, so it
       works where winget is blocked.
     - **Benchly** — whether there's a newer build of Benchly itself.
-- **The verdict and the four tiles** — Windows, Apps, Benchly and Restart — are the headline.
-  Click a tile to jump to its detail. The badge on the left rail shows the total found.
-  **Up to date** means everything that was asked answered. If a source failed, or an app's
-  latest version couldn't be fetched, the tile reads **Partly checked** (or **Couldn't check**)
-  and the verdict names what's missing — press **Check again** to retry. **Not compared** means
-  the sources answered but none of the apps they cover are installed on this PC.
-- **Windows** tab — each pending update with its type (security, driver, definitions, feature…),
-  severity, size, a **KB** link to Microsoft's article, and whether it needs a restart; optional
-  updates are tagged. The strip above the list names the update source and when Windows last
-  scanned and installed on its own. If the search fails, the error code is decoded into plain
-  English with what to try. **Open Windows Update** hands over to Settings — *Benchly reports
-  what's pending; Windows installs it.*
-- **Apps** tab — one merged list. An app both sources know about appears once, tagged with who
+- **The verdict and the rows** are the headline. The verdict is one sentence; under it, each
+  thing found is a row, worst first: a pending restart, Windows updates, the Windows Update
+  service, apps, Benchly. Open a row to see its detail in place. The badge on the left rail shows
+  the total found. **Up to date** means everything that was asked answered. If a source failed,
+  or an app's latest version couldn't be fetched, its row reads **Partly checked** (or **Couldn't
+  check**) and the verdict names what's missing — press **Check again** to retry. **Not
+  compared** means the sources answered but none of the apps they cover are installed on this PC.
+- **Windows updates** row — each pending update with its type (security, driver, definitions,
+  feature…), severity, size, a **KB** link to Microsoft's article, and whether it needs a
+  restart; optional updates are tagged. It names the update source and when Windows last scanned
+  and installed on its own. If the search fails, the error code is decoded into plain English
+  with what to try. **Open Windows Update** hands over to Settings — *Benchly reports what's
+  pending; Windows installs it.*
+- **Apps** row — one merged list. An app both sources know about appears once, tagged with who
   found it. **Update** runs winget for that one app; **Update all via winget** does every app
   winget can, streaming its output; **Site** / **Get x.y.z** opens the vendor's official download
   page in your browser; **Microsoft Store updates** opens the Store's own update page. Every
   install asks first, and Benchly will only update an app winget itself has just listed.
-- **History & health** tab — whether a restart is owed (with **Restart now**, after a warning),
-  the recent Windows Update history with result codes decoded, and the health of the update
-  services. It's the Toolbox's Update doctor, in the place you'd look for it.
+- **Restart** row — shown when a restart is owed, with **Restart this PC** (it asks first).
+- **History and health** (opened from the side column) — the recent Windows Update history
+  with result codes decoded, the health of the update services, and the restart button again
+  when a restart is owed. It's the Toolbox's Update doctor,
+  in the place you'd look for it. **Back to updates** returns to the list.
 
 Nothing is checked until you press the button — every source is a network lookup — and nothing
 is installed without a confirm.

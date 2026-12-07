@@ -34,18 +34,24 @@ attention is listed worst first.
 The pages are grouped into five sections on the left rail — **Home**, **Inspect**, **Protect**,
 **Fix** and **Manage** — with each section's pages as tabs across the top.
 
-## Live view (the dashboard)
+## Live view
 
-The ten-second glance, on the second tab under Home — the stuff you check before you've even sat
-down properly.
+What this PC is doing right now, on the second tab under Home.
 
-- **Live vitals** — CPU, RAM, disk I/O and network, each on a one-second sparkline that
-  honestly updates once a second (the loop pauses when the window's hidden, so it doesn't
-  pile up work in the background).
-- **Per-core grid** — every logical core's load at a glance.
-- **Health ring** — the same score the Health Audit works out, mirrored here with a grade.
-- **Top processes** — whatever's eating CPU and memory right now, click-through to Processes.
-- **Volumes** — capacity bars you can click to drop straight into the space analyzer.
+- **Verdict** — one sentence naming what is working hard: the processor, memory, or a drive that
+  is nearly full. Otherwise "Nothing is working hard right now." It changes only after five
+  readings in a row agree, so a one-second spike does not make it flicker.
+- **Processor, Memory, Drive activity, Network** — each with a graph that updates once a second
+  (the loop pauses when the window is hidden, so it does not pile up work in the background).
+- **Processor threads** — every thread's load at a glance.
+- **Busiest processes** — what is using the processor and memory now; **All processes** opens
+  the full list.
+- **Drives** — a bar per drive; click one to see what is using the space.
+
+The health score is on **Health audit** and the PC's basic facts are on **Home**.
+
+Every other page starts the same way: one sentence at the top says what the page found, with when
+it was checked beside it.
 
 ## System
 
@@ -274,9 +280,10 @@ The repair bench:
 ## Updates
 
 "Is this machine up to date?" used to mean looking in three places. Now it's one page and one
-button: **Check for updates** asks every source at once and puts the answer on one screen — a
-plain-English verdict, four tiles (Windows, Apps, Benchly, Restart), then a tab for the detail.
-Results land as each source answers, so the quick ones don't wait for the slow one.
+button: **Check for updates** asks every source at once. The page answers in one sentence, then
+lists what it found as rows, worst first — a pending restart, Windows updates, apps, Benchly —
+and each row opens to its detail where it is. Results land as each source answers, so the quick
+ones don't wait for the slow one.
 
 - **Windows.** Benchly asks Windows' own update service what's pending — the same question
   Settings asks — and shows each update with what it *is* (security, driver, definitions,
@@ -298,17 +305,18 @@ Results land as each source answers, so the quick ones don't wait for the slow o
   version number.
 - **Restart.** Whether Windows is waiting on a reboot. It matters here because a pending restart
   is the usual reason the *next* update won't install.
-- **History & health.** The recent Windows Update history with result codes decoded, the last
-  successful scan and install, and the health of the update services.
+- **History and health.** A view of its own, opened from the side column: the recent Windows
+  Update history with result codes decoded, the last successful scan and install, and the health
+  of the update services. **Back to updates** returns to the list.
 
 It's careful by default. **Nothing is checked until you press the button** — every source is a
-network lookup, so none of it runs on its own. The **source chips** under the title let you
-switch any of the four off, and Benchly remembers per PC. And on a **work PC** (domain- or
+network lookup, so none of it runs on its own. The **source switches** under the verdict let you
+turn any of the four off, and Benchly remembers per PC. And on a **work PC** (domain- or
 Entra-joined, or pointed at WSUS) winget starts **switched off**, because security software on
 managed machines often blocks it — switch it on if your organisation allows it. No tool can
 check *every* app; the page tells you how many programs are installed and what each source can
 cover, rather than implying the rest are fine. The same goes for failures: if a source can't be
-reached or an app can't be compared, the tile says **Partly checked** or **Couldn't check** —
+reached or an app can't be compared, the row says **Partly checked** or **Couldn't check** —
 never a green "Up to date".
 
 ## Fix-It

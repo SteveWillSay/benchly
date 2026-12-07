@@ -1066,4 +1066,9 @@ tbody tr:hover .muted { color: var(--text-2); }
   .switch::after, .uc-src::after { forced-color-adjust: none; background: CanvasText; }
   .switch.on, .uc-src.on::before { forced-color-adjust: none; background: Highlight; border-color: Highlight; }
   .switch.on::after, .uc-src.on::after { background: HighlightText; }
+  /* Live view: an idle thread is still a cell; its load is a strip beside the number, not
+     behind it. The chart keys keep the colour of the line they name. */
+  .core { border: 1px solid CanvasText; }
+  .core .fill { forced-color-adjust: none; background: Highlight; opacity: 1; right: auto; width: 5px; }
+  .stat .label .swatch { forced-color-adjust: none; }
 }

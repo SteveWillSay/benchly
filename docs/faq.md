@@ -53,7 +53,7 @@ anything, then quits, lets a tiny helper swap the new program file in over the o
 relaunches into it — with a progress bar the whole time. It's the same single click whether
 you're on the portable exe or an installed copy; an install under `Program Files` adds one
 UAC prompt so the helper can write there. Nothing is downloaded or changed unless you click.
-The **Updates** page runs the same check as one of its four sources and shows it as a tile.
+The **Updates** page runs the same check as one of its four sources and shows it as a row.
 
 ### Can Benchly install Windows updates for me?
 
@@ -77,9 +77,9 @@ manager. If your organisation allows winget, switch the chip on — Benchly reme
 No tool can check every app. winget only knows the apps in its catalogue, and the
 official-source check covers a curated list of common ones. Anything else — an in-house tool,
 a niche utility, a game launcher's games — updates through its own updater and simply isn't in
-the list. The note under the Apps table tells you how many programs are installed and what each
+the list. The note under the apps list tells you how many programs are installed and what each
 source covers, so "up to date" never quietly means "didn't look". And if a source couldn't be
-reached at all, the Apps tile says **Partly checked** or **Couldn't check** rather than "Up to
+reached at all, the Apps row says **Partly checked** or **Couldn't check** rather than "Up to
 date" — press **Check again**.
 
 ### "Check for updates" says there's nothing — but I know there's a newer version.
