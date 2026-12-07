@@ -1835,22 +1835,21 @@ function renderSw() {
 const UC_SOURCES = [
   { id: "windows", label: "Windows Update",
     tip: "Asks Windows' own update service what's pending — Microsoft Update, or your organisation's WSUS server on a managed PC. Benchly never overrides which server is used." },
-  { id: "winget", label: "Apps · winget",
+  { id: "winget", label: "Apps via winget",
     tip: "Asks the Windows Package Manager which installed apps have a newer version. It contacts winget's package sources. Off by default on managed PCs, where endpoint protection often blocks it." },
-  { id: "catalog", label: "Apps · official sources",
+  { id: "catalog", label: "Apps via official sources",
     tip: "Compares common installed apps against each vendor's own latest-version endpoint over plain HTTPS. No package manager, and your app list is never sent anywhere." },
   { id: "benchly", label: "Benchly",
     tip: "Checks Benchly's GitHub Releases for a newer build." },
 ];
 const uc = {
   prefs: null, prefsError: "", ready: null, saving: false, sources: {}, restart: null, apps: null, installed: null,
-  job: null, running: false, tab: "windows", stamp: null, rowState: {}, busy: false, showCurrent: false,
+  job: null, running: false, tab: "main", stamp: null, rowState: {}, busy: false, showCurrent: false,
   consoleShown: false, historyHtml: "", historyLoading: false,
 };
 const ucOn = id => !!(uc.prefs && uc.prefs.sources[id]);
 const ucPlural = (n, one, many) => `${n} ${n === 1 ? one : (many || one + "s")}`;
-/* Every app count on the page comes from these, so the tile, the tab, the verdict, the nav
-   badge and the buttons can never disagree. An app updated from this page since the check
+/* Every app count on the page comes from these, so the verdict, the rows, the nav badge and the buttons can never disagree. An app updated from this page since the check
    no longer counts as pending. */
 const ucViaWinget = a => a.sources.includes("winget") || a.sources.includes("store");
 const ucPendingApps = () => (uc.apps || []).filter(a => a.status === "update" && !["done", "reboot"].includes(uc.rowState[a.winget_id]));
@@ -1880,298 +1879,354 @@ function loadUpdates() {
   return uc.ready;
 }
 
-/* ---- tiles ---- */
-function ucTile(go, label, state, value, meta) {
-  return `<button class="uc-tile ${state}" data-uc-go="${go}">
-    <span class="t-l">${esc(label)}</span>
-    <span class="t-v">${state === "busy" ? `<span class="spin"></span>` : ""}<span>${esc(value)}</span></span>
-    <span class="t-m">${esc(meta)}</span></button>`;
-}
-function ucWindowsTile() {
-  const s = uc.sources.windows;
-  if (uc.prefs && !ucOn("windows")) return ucTile("windows", "Windows", "idle", "Off", "Switched off above");
-  if (!s) return ucTile("windows", "Windows", "idle", "—", "Not checked yet");
-  if (s.state === "running") return ucTile("windows", "Windows", "busy", "Checking…", "Asking Windows Update — up to a minute");
-  if (s.state === "error") return ucTile("windows", "Windows", "warn", "Couldn't check", s.error || "The search failed");
-  if (!s.count) {
-    return ucTile("windows", "Windows", "ok", "Up to date",
-      s.optional ? `${ucPlural(s.optional, "optional update")} on offer` : (s.last_install ? `Last installed ${s.last_install.slice(0, 10)}` : "Nothing pending"));
-  }
-  const bits = [];
-  if (s.critical) bits.push(`${s.critical} critical`);
-  if (s.important) bits.push(`${s.important} important`);
-  if (!bits.length && s.security) bits.push(`${s.security} security`);
-  if (s.needs_restart) bits.push("needs a restart");
-  return ucTile("windows", "Windows", s.critical ? "crit" : "warn", String(s.count),
-    bits.join(" · ") || ucPlural(s.count, "update") + " pending");
-}
-function ucAppsTile() {
-  const wg = uc.sources.winget, cat = uc.sources.catalog;
-  if (uc.prefs && !ucOn("winget") && !ucOn("catalog")) return ucTile("apps", "Apps", "idle", "Off", "Both app sources are off");
-  if ((wg && wg.state === "running") || (cat && cat.state === "running")) {
-    const bits = [];
-    if (wg) bits.push(wg.state === "running" ? "winget…" : "winget done");
-    if (cat) bits.push(cat.state === "running" ? `official sources ${cat.checked || 0}/${cat.total || "…"}` : "official sources done");
-    return ucTile("apps", "Apps", "busy", "Checking…", bits.join(" · "));
-  }
-  if (uc.apps === null) return ucTile("apps", "Apps", "idle", "—", "Not checked yet");
-  if (!ucAppsAnswered()) return ucTile("apps", "Apps", "warn", "Couldn't check", (wg || cat || {}).error || "No source answered");
-  if (ucNothingCompared()) {
-    return ucTile("apps", "Apps", "idle", "Not compared", wg && wg.state === "error"
-      ? "winget couldn't be checked, and none of the apps the official sources cover are installed"
-      : "None of the apps the official sources cover are installed here");
-  }
-  const via = [wg && wg.state === "done" ? "winget" : "", cat && cat.state === "done" ? "official sources" : ""].filter(Boolean).join(" + ");
-  // what this result does NOT cover — a tile that says "up to date" must mean it
-  const gaps = [];
-  if (wg && wg.state === "error") gaps.push("winget couldn't be checked");
-  if (cat && cat.state === "error") gaps.push("official sources couldn't be checked");
-  const unknown = ucUnknownApps().length;
-  if (unknown) gaps.push(`${ucPlural(unknown, "app")} couldn't be compared`);
-  const n = ucPendingApps().length;
-  if (n) return ucTile("apps", "Apps", "warn", String(n), [`${ucPlural(n, "app")} can be updated`, ...(gaps.length ? gaps : [via])].filter(Boolean).join(" · "));
-  if (gaps.length) return ucTile("apps", "Apps", "warn", "Partly checked", `Nothing newer found, but ${gaps.join(" · ")}`);
-  return ucTile("apps", "Apps", "ok", "Up to date", via ? `Checked via ${via}` : "Nothing newer found");
-}
-function ucBenchlyTile() {
-  const s = uc.sources.benchly;
-  if (uc.prefs && !ucOn("benchly")) return ucTile("benchly", "Benchly", "idle", "Off", "Switched off above");
-  if (!s) return ucTile("benchly", "Benchly", "idle", "—", "Not checked yet");
-  if (s.state === "running") return ucTile("benchly", "Benchly", "busy", "Checking…", "Looking for a newer build");
-  if (s.state === "error") return ucTile("benchly", "Benchly", "warn", "Couldn't check", s.error || "");
-  if (!s.configured || !s.reachable) return ucTile("benchly", "Benchly", "idle", "—", s.message || "No release source to check");
-  if (s.newer) return ucTile("benchly", "Benchly", "warn", s.latest || "New build", `You have v${s.current} — open to install`);
-  return ucTile("benchly", "Benchly", "ok", "Up to date", `v${s.current}`);
-}
-function ucRestartTile() {
-  const r = uc.restart;
-  if (!r) return ucTile("restart", "Restart", uc.running ? "busy" : "idle", uc.running ? "Checking…" : "—", uc.running ? "Reading the servicing signals" : "Not checked yet");
-  if (!r.ok) return ucTile("restart", "Restart", "idle", "—", "Couldn't read the restart signals");
-  if (r.pending) return ucTile("restart", "Restart", "warn", "Pending", (r.reasons || []).join(" · ") || "Windows is waiting on a restart");
-  return ucTile("restart", "Restart", "ok", "Not needed", "Nothing is waiting on a reboot");
-}
+/* ---- the page as a model: one verdict, then rows worst first ----
+   Every row is { key, sev, title, detail, btn, extra }. sev is urgent | look | note | passed,
+   or "busy" while that source is still answering. */
+const UC_SEV_ORDER = ["urgent", "look", "busy", "note", "passed"];
+const UC_SEV_WORD = { urgent: "Urgent", look: "Look at", note: "Note", passed: "Passed", busy: "Checking" };
+const ucSentence = s => { const t = String(s || "").trim(); return !t ? "" : /[.!?…]$/.test(t) ? t : t + "."; };
+const ucSize = mb => !(typeof mb === "number" && mb > 0) ? "" : mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${Math.max(1, Math.round(mb))} MB`;
+const ucBtn = (attr, value, label, tip) => ({ attr, value, label, tip: tip || "" });
 
-/* ---- verdict ---- */
 function ucTotal() {
   const w = uc.sources.windows, b = uc.sources.benchly;
   return (w && w.state === "done" ? w.count : 0) + ucPendingApps().length + (b && b.state === "done" && b.newer ? 1 : 0);
 }
-function ucVerdict() {
-  const flag = (kind, icon, html) => `<div class="dom-flag ${kind}">${icon}<span>${html}</span></div>`;
+/* What this app check does not cover — "up to date" must mean it. */
+function ucAppGaps() {
+  const wg = uc.sources.winget, cat = uc.sources.catalog, gaps = [];
+  if (wg && wg.state === "error") gaps.push("winget could not be checked");
+  if (cat && cat.state === "error") gaps.push("the official sources could not be checked");
+  const unknown = ucUnknownApps().length;
+  if (unknown) gaps.push(`${ucPlural(unknown, "app")} could not be compared`);
+  return gaps;
+}
+
+function ucRestartRow() {
+  const r = uc.restart;
+  if (!r) return null;
+  if (!r.ok) return { key: "restart", sev: "note", title: "The restart signals could not be read", detail: "Benchly cannot tell whether Windows is waiting on a restart." };
+  if (!r.pending) return { key: "restart", sev: "passed", title: "No restart is pending" };
+  const why = (r.reasons || []).join(", ");
+  return {
+    key: "restart", sev: "look", title: "A restart is pending",
+    detail: `Updates cannot finish installing until this PC restarts.${why ? ` Waiting on: ${why}.` : ""}`,
+    btn: ucBtn("data-uc-act", "restart", "Restart this PC", "Asks first, then restarts Windows in 10 seconds. Save your work before you confirm."),
+  };
+}
+
+function ucWindowsUpdateItem(u) {
+  const strong = u.severity === "Critical" || u.severity === "Important";
+  const first = [u.kind, u.severity ? `severity ${u.severity}` : ""].filter(Boolean).join(", ");
+  const rest = [u.optional ? "optional" : "", ucSize(u.size_mb), u.released ? `released ${u.released}` : "",
+    u.downloaded ? "downloaded and ready to install" : "", u.reboot ? "needs a restart" : ""].filter(Boolean);
+  const kbs = (u.kb || []).filter(k => /^\d{4,8}$/.test(k)).map(k => `<button class="uc-kb" data-uc-kb="${esc(k)}" data-tip="Open Microsoft's support article for KB${esc(k)}">KB${esc(k)}</button>`).join(" ");
+  const line = [first ? (strong ? `<strong>${esc(first)}</strong>` : esc(first)) : "", ...rest.map(esc)].filter(Boolean).join(", ");
+  return `<li><p class="uc-item-t copy">${esc(u.title)}</p><p class="wl-detail">${line ? line + "." : ""}${kbs ? ` ${kbs}` : ""}</p></li>`;
+}
+function ucWindowsRows() {
+  const s = uc.sources.windows, rows = [];
+  if (uc.prefs && !ucOn("windows")) return rows;
+  const open = label => ucBtn("data-uc-act", "openwu", label, "Opens Windows Update in Settings. Windows does the installing: it handles licence terms, restarts and active hours.");
+  if (!s) return rows;
+  if (s.state === "running") {
+    rows.push({ key: "windows", sev: "busy", title: "Asking Windows Update what is waiting", detail: "This can take up to a minute." });
+    return rows;
+  }
+  const managed = s.managed ? ` Windows Update on this PC is run by your organisation (${s.management}), so only approved updates are listed.` : "";
+  if ((s.service_concern || []).length) {
+    rows.push({
+      key: "wusvc", sev: "look",
+      title: `The ${s.service_concern.join(", ")} service is switched off`,
+      detail: "Windows cannot update itself until it is switched back on.",
+      btn: ucBtn("data-uc-act", "history", "Open history and health"),
+    });
+  }
+  if (s.state === "error") {
+    rows.push({
+      key: "windows", sev: "note", title: "Windows Update could not be checked",
+      detail: [ucSentence(s.error || "The search failed"), ucSentence(s.advice), s.hresult ? `Code ${s.hresult}.` : ""].filter(Boolean).join(" ") + managed,
+      btn: open("Open Windows Update"),
+    });
+    return rows;
+  }
+  const ups = s.updates || [];
+  if (!s.count) {
+    const more = s.optional ? `${ucPlural(s.optional, "optional update")} ${s.optional === 1 ? "is" : "are"} on offer.`
+      : s.last_install ? `Last installed ${s.last_install.slice(0, 10)}.` : "Nothing is waiting.";
+    rows.push({
+      key: "windows", sev: "passed", title: "Windows is up to date", detail: more + managed,
+      extra: ups.length ? `<ul class="uc-items">${ups.map(ucWindowsUpdateItem).join("")}</ul>` : "",
+    });
+    return rows;
+  }
+  const bits = [];
+  if (s.critical) bits.push(`${s.critical} ${s.critical === 1 ? "is" : "are"} critical`);
+  if (s.important) bits.push(`${s.important} ${s.important === 1 ? "is" : "are"} important`);
+  if (!bits.length && s.security) bits.push(`${s.security} ${s.security === 1 ? "is a security update" : "are security updates"}`);
+  rows.push({
+    key: "windows", sev: s.critical ? "urgent" : "look",
+    title: `${ucPlural(s.count, "Windows update")} ${s.count === 1 ? "is" : "are"} waiting`,
+    detail: `${bits.length ? ucSentence(homeCap(bits.join(", "))) + " " : ""}Windows installs these, not Benchly.${managed}`,
+    btn: open("Open Windows Update"),
+    extra: ups.length ? `<ul class="uc-items">${ups.map(ucWindowsUpdateItem).join("")}</ul>` : "",
+  });
+  return rows;
+}
+
+function ucFoundBy(a) {
+  const names = [];
+  if (a.sources.includes("winget")) names.push("winget");
+  if (a.sources.includes("store")) names.push("Microsoft Store");
+  if (a.sources.includes("official")) names.push("official source");
+  return names.length === 1 && names[0] === "official source" ? "official source only" : names.join(" and ");
+}
+function ucAppAction(a) {
+  if (a.status === "current") return `<span class="muted">Up to date</span>`;
+  if (a.status === "unknown") return `<span class="muted" data-tip="${esc(a.note || "The source did not answer")}">Could not compare</span>`;
+  const st = a.winget_id ? uc.rowState[a.winget_id] : null;
+  if (st === "busy") return `<span class="row uc-working"><span class="spin"></span><span class="muted">Updating…</span></span>`;
+  if (st === "done") return pill("good", "Updated");
+  if (st === "reboot") return pill("warn", "Updated, restart needed");
+  const upd = a.winget_id
+    ? `<button class="btn small" data-uc-update="${esc(a.winget_id)}" ${uc.busy || uc.running ? "disabled" : ""}>${st === "failed" ? "Try again" : "Update"}</button>`
+    : "";
+  const site = a.url && !a.winget_id
+    ? `<button class="btn small" data-uc-site="${esc(a.url)}" data-tip="Opens ${esc(a.name)}'s official download page in your browser. Benchly never downloads or installs from it for you.">Download page</button>`
+    : "";
+  const fallback = !upd && !site
+    ? `<span class="muted" data-tip="winget shortened this app's id in its list, so it cannot be updated on its own. Update all still includes it.">Use Update all</span>`
+    : "";
+  return `<span class="row uc-working">${st === "failed" ? pill("bad", "Failed") : ""}${upd}${site}${fallback}</span>`;
+}
+function ucAppsTable() {
+  const apps = uc.apps || [];
+  const updates = apps.filter(a => a.status === "update"), unknown = apps.filter(a => a.status === "unknown");
+  const current = apps.filter(a => a.status === "current");
+  const shown = [...updates, ...unknown, ...(uc.showCurrent ? current : [])];
+  const table = shown.length ? `<div class="uc-apps"><table>
+      <thead><tr><th scope="col">App</th><th scope="col">Installed</th><th scope="col">Available</th><th scope="col">Found by</th><th scope="col" aria-label="Action"></th></tr></thead>
+      <tbody>${shown.map(a => `<tr>
+        <td class="uc-app">${esc(a.name)}</td>
+        <td>${esc(a.installed || "—")}</td>
+        <td class="${a.status === "update" ? "uc-new" : ""}">${esc(a.available || "—")}</td>
+        <td>${esc(ucFoundBy(a))}</td>
+        <td class="uc-act">${ucAppAction(a)}</td></tr>`).join("")}</tbody></table></div>` : "";
+  const foot = `<div class="uc-more">
+      ${current.length ? `<button class="uc-kb" data-uc-act="togglecurrent" aria-expanded="${uc.showCurrent ? "true" : "false"}">${uc.showCurrent ? "Hide" : "Show"} the ${esc(ucPlural(current.length, "app"))} already up to date</button>` : ""}
+      <button class="uc-kb" data-uc-act="store" data-tip="Store apps update through the Microsoft Store. This opens its Downloads and updates page.">Open Microsoft Store updates</button></div>`;
+  return table + foot;
+}
+function ucAppsRows() {
+  const wg = uc.sources.winget, cat = uc.sources.catalog;
+  if (uc.prefs && !ucOn("winget") && !ucOn("catalog")) return [];
+  const running = (wg && wg.state === "running") || (cat && cat.state === "running");
+  if (uc.apps === null) {
+    if (!running) return [];
+    const bits = [];
+    if (wg) bits.push(wg.state === "running" ? "winget is still answering" : "winget has answered");
+    if (cat) bits.push(cat.state === "running" ? `official sources: ${cat.checked || 0} of ${cat.total || "…"} checked` : "the official sources have answered");
+    return [{ key: "apps", sev: "busy", title: "Checking your installed apps", detail: ucSentence(homeCap(bits.join(", "))) }];
+  }
+  const again = running ? "Checking again… " : "";
+  if (!ucAppsAnswered()) {
+    if (running) return [{ key: "apps", sev: "busy", title: "Checking your installed apps", detail: "" }];
+    const why = [wg, cat].filter(x => x && x.state === "error").map(x => `${x === wg ? "winget" : "Official sources"}: ${ucSentence(x.error || "no answer")}`).join(" ");
+    return [{ key: "apps", sev: "note", title: "Your apps could not be checked", detail: `${why || "No app source answered."} Press Check again to retry.`, extra: ucAppsTable() }];
+  }
+  if (ucNothingCompared()) {
+    return [{
+      key: "apps", sev: "note", title: "No apps were compared",
+      detail: again + (wg && wg.state === "error"
+        ? `winget could not be checked (${wg.error || "no answer"}), and none of the apps the official sources cover are installed here.`
+        : `None of the common apps the official sources cover are installed here${ucOn("winget") ? "." : ", and the winget source is switched off."}`),
+      extra: ucAppsTable(),
+    }];
+  }
+  const gaps = ucAppGaps();
+  const gapText = gaps.length ? ` ${ucSentence(homeCap(gaps.join(", ")))}` : "";
+  const pending = ucPendingApps(), n = pending.length;
+  const viaWinget = pending.filter(ucViaWinget).length, manual = n - viaWinget;
+  if (n) {
+    const how = [];
+    if (viaWinget) how.push(viaWinget === n ? "winget can update all of them." : `winget can update ${viaWinget} of them.`);
+    if (manual) how.push(manual === 1 ? `${n === 1 ? "It needs" : "1 needs"} its download page.` : `${manual} need their download pages.`);
+    return [{
+      key: "apps", sev: "look", title: n === 1 ? "1 app has an update" : `${n} apps have updates`,
+      detail: again + how.join(" ") + gapText,
+      btn: viaWinget ? ucBtn("data-uc-act", "updateall", viaWinget === 1 ? "Update it via winget" : "Update all via winget",
+        "Asks first, then runs winget upgrade --all: every app winget can update, with its output shown below.") : null,
+      extra: ucAppsTable(),
+    }];
+  }
+  const compared = (uc.apps || []).filter(a => a.status === "current").length;
+  if (gaps.length) {
+    return [{ key: "apps", sev: "note", title: "Nothing newer was found, but the check has gaps", detail: again + gapText.trim(), extra: ucAppsTable() }];
+  }
+  const via = [wg && wg.state === "done" ? "winget" : "", cat && cat.state === "done" ? "the official sources" : ""].filter(Boolean).join(" and ");
+  return [{
+    key: "apps", sev: "passed", title: "Your apps are up to date",
+    detail: again + (compared ? `${ucPlural(compared, "app")} compared${via ? ` using ${via}` : ""}.` : "Nothing newer was found."),
+    extra: ucAppsTable(),
+  }];
+}
+
+function ucBenchlyRow() {
+  const s = uc.sources.benchly;
+  if ((uc.prefs && !ucOn("benchly")) || !s) return null;
+  if (s.state === "running") return { key: "benchly", sev: "busy", title: "Looking for a newer Benchly", detail: "" };
+  if (s.state === "error") return { key: "benchly", sev: "note", title: "Benchly could not check for a newer build", detail: ucSentence(s.error) };
+  if (!s.configured || !s.reachable) return { key: "benchly", sev: "note", title: "Benchly could not check for a newer build", detail: ucSentence(s.message || "There is no release source to check") };
+  if (s.newer) {
+    return {
+      key: "benchly", sev: "look", title: `Benchly ${s.latest || "has a newer build"}${s.latest ? " is available" : ""}`,
+      detail: `You have ${s.current}.`,
+      btn: ucBtn("data-uc-act", "benchly", "See what's new", "Opens Benchly's release notes, where you can download and install the new build."),
+    };
+  }
+  return { key: "benchly", sev: "passed", title: `Benchly ${s.current} is up to date` };
+}
+
+/* A source switched on since the last check has no results yet: say so, never imply it is clean. */
+function ucUncheckedRow() {
+  if (uc.running || !Object.keys(uc.sources).length) return null;
+  const missing = UC_SOURCES.filter(s => ucOn(s.id) && !uc.sources[s.id]).map(s => s.label);
+  if (!missing.length) return null;
+  return {
+    key: "unchecked", sev: "note",
+    title: `${homeJoin(missing)} ${missing.length === 1 ? "is" : "are"} not in these results`,
+    detail: `Press Check again to include ${missing.length === 1 ? "it" : "them"}.`,
+  };
+}
+
+function ucRows() {
+  const rows = [ucRestartRow(), ...ucWindowsRows(), ...ucAppsRows(), ucBenchlyRow(), ucUncheckedRow()].filter(Boolean);
+  return rows.map((r, i) => [r, i]).sort((a, b) => UC_SEV_ORDER.indexOf(a[0].sev) - UC_SEV_ORDER.indexOf(b[0].sev) || a[1] - b[1]).map(x => x[0]);
+}
+
+/* ---- the verdict: at most two sentences, the count and then the first thing to do ---- */
+function ucVerdictLines() {
+  if (!uc.prefs) return [uc.prefsError ? "The update sources could not be loaded." : "Loading the update sources…"];
   const all = Object.values(uc.sources);
   if (uc.running) {
     const left = all.filter(s => s.state === "running").length;
-    return flag("info", `<span class="spin"></span>`, left
-      ? `Checking — ${esc(ucPlural(left, "source"))} still answering. Results appear as each one lands.`
-      : "Finishing up…");
+    return ["Checking for updates…", left ? `${ucPlural(left, "source")} still answering.` : "Finishing up."];
   }
-  if (!all.length) {
-    return flag("info", ico("q"), "Nothing has been checked yet. Press <b>Check for updates</b> — it's read-only, and nothing leaves this PC until you do.");
-  }
-  const out = [];
+  if (!all.length) return ["Nothing has been checked yet."];
   const w = uc.sources.windows, b = uc.sources.benchly;
-  const total = ucTotal();
-  const failed = UC_SOURCES.filter(s => uc.sources[s.id] && uc.sources[s.id].state === "error");
+  const winN = w && w.state === "done" ? w.count : 0, appN = ucPendingApps().length;
+  const newer = !!(b && b.state === "done" && b.newer), total = ucTotal();
+  const failed = UC_SOURCES.filter(s => uc.sources[s.id] && uc.sources[s.id].state === "error").map(s => s.label);
   const unknown = ucAppsAnswered() ? ucUnknownApps().length : 0;
   const noApps = uc.apps !== null && ucNothingCompared();
+  const lines = [];
   if (total) {
-    const winN = w && w.state === "done" ? w.count : 0;
-    const appN = ucPendingApps().length;
-    const newer = !!(b && b.state === "done" && b.newer);
     const bits = [];
     if (winN) bits.push(`${winN} for Windows${w.critical ? ` (${w.critical} critical)` : ""}`);
-    if (appN) bits.push(`${appN} for your apps`);
-    if (newer) bits.push("a newer Benchly");
-    const lead = bits.length > 1 ? `<b>${esc(ucPlural(total, "update"))} available</b> — ${esc(bits.join(", "))}.`
-      : winN ? `<b>${esc(ucPlural(winN, "Windows update"))} pending</b>${w.critical ? ` — ${esc(w.critical)} critical` : ""}.`
-      : appN ? `<b>${esc(ucPlural(appN, "app update"))} available</b>.`
-      : `<b>A newer Benchly is available</b>${b.latest ? ` — ${esc(b.latest)}` : ""}.`;
-    out.push(flag("warn", ico("download"), lead));
+    if (appN) bits.push(`${appN} for apps`);
+    if (newer) bits.push("1 for Benchly");
+    lines.push(bits.length > 1 ? `${ucPlural(total, "update")} ${total === 1 ? "is" : "are"} waiting: ${homeJoin(bits)}.`
+      : winN ? `${ucPlural(winN, "Windows update")} ${winN === 1 ? "is" : "are"} waiting${w.critical ? `, ${w.critical} critical` : ""}.`
+      : appN ? (appN === 1 ? "1 app has an update." : `${appN} apps have updates.`)
+      : `A newer Benchly is available${b.latest ? `: ${b.latest}` : ""}.`);
   } else if (!failed.length && !unknown && !noApps) {
-    out.push(flag("good", ico("check"), "Everything that was checked is up to date."));
-  } else if (unknown) {
-    out.push(flag("info", ico("q"), `Nothing newer was found, but <b>${esc(ucPlural(unknown, "app"))} couldn't be compared</b> with ${unknown === 1 ? "its" : "their"} latest version — ${unknown === 1 ? "it's" : "they're"} marked in the Apps tab.`));
+    lines.push("Everything that was checked is up to date.");
+  } else {
+    lines.push("Nothing newer was found, but the check has gaps.");
   }
-  if (failed.length) {
-    const appSide = failed.filter(s => s.id === "winget" || s.id === "catalog").length;
-    const where = appSide === failed.length ? "the Apps tab says why"
-      : appSide ? "the tiles and the Apps tab say why" : `${failed.length === 1 ? "its tile says" : "their tiles say"} why`;
-    out.push(flag("warn", ico("bang"), `<b>${esc(failed.map(s => s.label).join(", "))}</b> couldn't be checked — ${where}.`));
-  }
-  if (noApps) {
-    out.push(flag("info", ico("q"), `<b>No apps were compared</b> — none of the common apps the official sources cover are installed here${ucOn("winget") ? "" : ", and the winget source is off"}.`));
-  }
-  // a source switched on (or re-merged) since the last check has no results yet — say so rather than imply it's clean
-  const unchecked = UC_SOURCES.filter(s => ucOn(s.id) && !uc.sources[s.id]).map(s => s.label);
-  if (unchecked.length) {
-    out.push(flag("info", ico("q"), `${esc(unchecked.join(", "))} ${unchecked.length === 1 ? "isn't" : "aren't"} in these results — press <b>Check again</b> to include ${unchecked.length === 1 ? "it" : "them"}.`));
-  }
-  if (uc.restart && uc.restart.pending) {
-    out.push(flag("warn", ico("refresh"), "A restart is pending. Finish it first — new updates and some installers fail until you do."));
-  }
-  if (w && w.managed) {
-    out.push(flag("info", ico("shield"), `Windows Update on this PC is run by your organisation — ${esc(w.management)}. The list shows only what's been approved for it.`));
-  }
-  return out.join("");
+  if (uc.restart && uc.restart.ok && uc.restart.pending) lines.push(total ? "Restart this PC first: a restart is pending." : "A restart is pending.");
+  else if (failed.length) lines.push(`${homeJoin(failed)} could not be checked.`);
+  else if (unknown) lines.push(`${ucPlural(unknown, "app")} could not be compared.`);
+  else if (noApps) lines.push("No apps were compared.");
+  return lines;
 }
 
 /* ---- sources row ---- */
 function ucSourcesRow() {
   if (!uc.prefs) {
-    return `<span class="lbl">Sources</span>` + (uc.prefsError
-      ? `<span class="uc-note">Couldn't load the update sources — ${esc(uc.prefsError)}</span><button class="btn ghost small" data-uc-retry>Try again</button>`
-      : `<span class="uc-note">Loading…</span>`);
+    return uc.prefsError
+      ? `<span class="lbl">${esc(ucSentence(uc.prefsError))}</span><button class="btn small" data-uc-retry>Try again</button>`
+      : `<span class="lbl">Loading the sources…</span>`;
   }
+  const onCount = UC_SOURCES.filter(s => ucOn(s.id)).length;
   const chips = UC_SOURCES.map(s => {
     const missing = s.id === "winget" && !uc.prefs.winget_available;
     const on = ucOn(s.id);
-    return `<button class="uc-src ${on ? "on" : ""}" data-uc-src="${s.id}" aria-pressed="${on}"
+    return `<button class="uc-src ${on ? "on" : ""}" role="switch" data-uc-src="${s.id}" aria-checked="${on}"
       ${missing || uc.running || uc.busy ? "disabled" : ""}
-      data-tip="${esc(missing ? "winget (App Installer) isn't installed on this PC, so this source isn't available." : s.tip)}">${esc(s.label)}${missing ? " — not installed" : ""}</button>`;
+      data-tip="${esc(missing ? "winget (App Installer) is not installed on this PC, so this source is not available." : s.tip)}">${esc(s.label)}${missing ? " (not installed)" : ""}</button>`;
   }).join("");
   const held = uc.prefs.winget_held_back
-    ? `<span class="uc-note">winget is off by default here — this PC is ${esc((uc.prefs.managed || []).join(", "))}, and managed PCs often block it. Switch it on if your organisation allows.</span>`
+    ? `<span class="uc-note">winget is off by default here because this PC is ${esc(homeJoin(uc.prefs.managed || []))}, and managed PCs often block it. Switch it on if your organisation allows.</span>`
     : "";
-  return `<span class="lbl">Sources</span>${chips}${held}`;
+  return `<span class="lbl">${onCount ? `Checks ${esc(ucPlural(onCount, "source"))}, and only when you ask:` : "No source is switched on:"}</span>${chips}${held}`;
 }
 
-/* ---- Windows tab ---- */
-function ucWindowsBody() {
-  const s = uc.sources.windows;
-  if (uc.prefs && !ucOn("windows")) return `<div class="card">${emptyState("q", "Windows Update is switched off", "Turn the Windows Update source back on above to include it.")}</div>`;
-  if (!s) return `<div class="card">${emptyState("inbox", "Not checked yet", "Press Check for updates to ask Windows what's pending.")}</div>`;
-  if (s.state === "running") {
-    return `<div class="card"><div class="row"><span class="spin"></span>
-      <span class="muted">Asking the Windows Update service what's pending — this can take up to a minute…</span></div></div>`;
-  }
-  const ctx = `<div class="uc-context">
-    <span>Update source <b>${esc(s.management || "—")}</b></span>
-    <span>Windows last checked on its own <b>${esc(s.last_search || "—")}</b></span>
-    <span>Last successful install <b>${esc(s.last_install || "—")}</b></span></div>`;
-  const svc = (s.service_concern || []).length
-    ? `<div class="dom-flag warn" style="margin-bottom:10px">${ico("bang")}<span>The <span class="mono">${esc(s.service_concern.join(", "))}</span> service is disabled — Windows can't update itself until it's re-enabled. See History &amp; health.</span></div>`
+/* ---- the worklist and what sits beside it ---- */
+function ucRowHtml(r) {
+  const b = r.btn;
+  const sev = r.sev === "busy" ? `<span class="sev uc-busy"><span class="spin"></span>Checking</span>`
+    : `<span class="sev sev-${r.sev}">${UC_SEV_WORD[r.sev]}</span>`;
+  return `<div class="wl-row${r.sev === "passed" ? " wl-passed" : ""}" data-uc-row="${esc(r.key)}">${sev}`
+    + `<div class="wl-main"><h2 class="wl-title">${esc(r.title)}</h2>${r.detail ? `<p class="wl-detail">${esc(r.detail)}</p>` : ""}</div>`
+    + (b ? `<button class="btn" ${b.attr}="${esc(b.value)}"${b.tip ? ` data-tip="${esc(b.tip)}"` : ""}${b.value === "updateall" && (uc.busy || uc.running) ? " disabled" : ""}>${esc(b.label)}</button>` : "")
+    + `</div>${r.extra || ""}`;
+}
+function ucWorklist() {
+  const rows = ucRows();
+  if (rows.length) return rows.map(ucRowHtml).join("");
+  if (!uc.prefs) return homeEmptyHtml(uc.prefsError ? "The update sources could not be loaded" : "Loading…", uc.prefsError ? "Press Try again above." : "");
+  if (!UC_SOURCES.some(s => ucOn(s.id))) return homeEmptyHtml("No source is switched on", "Switch on at least one source above, then press Check for updates.");
+  return homeEmptyHtml("Press Check for updates to see what is waiting",
+    "The check only reads. Nothing is downloaded or installed until you choose to, and nothing leaves this PC until you press the button.");
+}
+function ucSide() {
+  const wg = uc.sources.winget, cat = uc.sources.catalog, w = uc.sources.windows;
+  const cover = [];
+  if (uc.installed) cover.push(`${uc.installed} programs are installed.`);
+  cover.push("No tool can check every app.");
+  cover.push(`winget covers whatever its catalogue recognises${wg && wg.state === "done" ? "" : " (not used in this check)"};`
+    + ` the official sources cover ${uc.prefs ? uc.prefs.catalog_size : "a set of"} common apps${cat && cat.state === "done" ? `, ${cat.total} of them installed here` : ""}.`);
+  cover.push("Anything else updates through its own updater.");
+  const facts = w && w.state !== "running" && (w.management || w.last_search || w.last_install)
+    ? `<h2>Windows Update</h2><dl class="facts uc-facts">
+        <dt>Update source</dt><dd>${esc(w.management || "—")}</dd>
+        <dt>Windows last checked</dt><dd>${esc(w.last_search || "—")}</dd>
+        <dt>Last install</dt><dd>${esc(w.last_install || "—")}</dd></dl>`
     : "";
-  const actions = `<div class="row wrap mt">
-      <button class="btn" data-uc-act="openwu" data-tip="Opens Windows Update in Settings. Windows does the installing — it handles licence terms, restarts and active hours.">${s.state === "done" && s.count ? "Install in Windows Update" : "Open Windows Update"}${ico("open", "ic sm")}</button>
-      <button class="btn ghost" data-uc-act="history">Update history</button>
-      <span class="uc-note">Benchly reports what's pending; Windows installs it.</span></div>`;
-  if (s.state === "error") {
-    return ctx + svc + `<div class="card">${emptyState("bang", s.error || "The Windows Update search failed", [s.advice, s.hresult].filter(Boolean).join("  ·  "))}</div>` + actions;
-  }
-  const ups = s.updates || [];
-  if (!ups.length) {
-    return ctx + svc + `<div class="card">${emptyState("check", "Windows is up to date", "Nothing is pending from the update service.")}</div>` + actions;
-  }
-  const sev = v => v === "Critical" ? pill("bad", v) : v === "Important" ? pill("warn", v) : v ? pill("info", v) : `<span class="muted">—</span>`;
-  const rows = ups.map(u => `<tr>
-      <td><div class="strong copy" style="color:var(--text-1)">${esc(u.title)}</div>
-        <div class="uc-sub">${(u.kb || []).map(k => `<button class="uc-kb" data-uc-kb="${esc(k)}" data-tip="Open Microsoft's support article for KB${esc(k)}">KB${esc(k)}</button>`).join("")}
-          ${u.released ? `<span>Released ${esc(u.released)}</span>` : ""}
-          ${u.optional ? `<span class="uc-tag">Optional</span>` : ""}</div></td>
-      <td>${esc(u.kind)}</td>
-      <td>${sev(u.severity)}</td>
-      <td class="num">${u.size_mb ? esc(u.size_mb >= 1024 ? (u.size_mb / 1024).toFixed(1) + " GB" : Math.round(u.size_mb) + " MB") : "—"}</td>
-      <td style="white-space:nowrap">${u.downloaded ? pill("good", "Ready to install") : `<span class="muted">Not downloaded</span>`}${u.reboot ? ` <span class="uc-tag">Restart</span>` : ""}</td>
-    </tr>`).join("");
-  return ctx + svc + `<div class="table-wrap uc-wrap"><table class="uc-table">
-      <thead><tr><th>Update</th><th>Type</th><th>Severity</th><th class="num">Size (max)</th><th>Status</th></tr></thead>
-      <tbody>${rows}</tbody></table></div>` + actions;
+  return `<h2>Coverage</h2><p class="uc-side-p">${esc(cover.join(" "))}</p>${facts}
+    <h2>History and health</h2><p class="uc-side-p">Recent installs with their error codes explained, and the health of the update services.</p>
+    <button class="uc-kb uc-side-link" data-uc-act="history">Open history and health</button>`;
 }
 
-/* ---- Apps tab ---- */
-function ucAppAction(a) {
-  if (a.status === "current") return pill("good", "Up to date");
-  if (a.status === "unknown") return `<span class="muted" style="font-size:11.5px" data-tip="${esc(a.note || "The source didn't answer")}">Couldn't check</span>`;
-  const st = a.winget_id ? uc.rowState[a.winget_id] : null;
-  if (st === "busy") return `<span class="row" style="gap:7px"><span class="spin"></span><span class="muted">Updating…</span></span>`;
-  if (st === "done") return pill("good", "Updated");
-  if (st === "reboot") return pill("warn", "Updated — restart");
-  const site = a.url
-    ? `<button class="btn ghost small" data-uc-site="${esc(a.url)}" data-tip="Open ${esc(a.name)}'s official download page in your browser. Benchly never downloads or installs from it for you.">${a.winget_id ? "Site" : `Get ${esc(a.available)}`}${ico("open", "ic sm")}</button>`
-    : "";
-  const upd = a.winget_id
-    ? `<button class="btn small" data-uc-update="${esc(a.winget_id)}" ${uc.busy || uc.running ? "disabled" : ""}>${st === "failed" ? "Retry" : "Update"}</button>`
-    : "";
-  const fallback = !upd && !site
-    ? `<span class="muted" style="font-size:11.5px" data-tip="winget shortened this app's id in its listing, so it can't be targeted on its own. Update all still includes it.">Use Update all</span>`
-    : "";
-  return `<span class="row" style="gap:6px">${upd}${site}${fallback}${st === "failed" ? pill("bad", "Failed") : ""}</span>`;
-}
-function ucAppsBody() {
-  const wg = uc.sources.winget, cat = uc.sources.catalog;
-  if (uc.prefs && !ucOn("winget") && !ucOn("catalog")) {
-    return `<div class="card">${emptyState("q", "Both app sources are switched off", "Turn on winget or the official-sources check above.")}</div>`;
-  }
-  const running = (wg && wg.state === "running") || (cat && cat.state === "running");
-  if (uc.apps === null) {
-    return running
-      ? `<div class="card"><div class="row"><span class="spin"></span><span class="muted">Checking your installed apps…</span></div></div>`
-      : `<div class="card">${emptyState("inbox", "Not checked yet", "Press Check for updates to compare your installed apps with their latest versions.")}</div>`;
-  }
-  const flags = [wg, cat].filter(x => x && x.state === "error").map(x =>
-    `<div class="dom-flag warn" style="margin-bottom:10px">${ico("bang")}<span>${x === wg ? "winget" : "Official sources"}: ${esc(x.error || "couldn't be checked")}</span></div>`).join("");
-  const updates = uc.apps.filter(a => a.status === "update");
-  const unknown = uc.apps.filter(a => a.status === "unknown");
-  const current = uc.apps.filter(a => a.status === "current");
-  const viaWinget = ucPendingApps().filter(ucViaWinget).length;
-  const head = `<div class="row wrap" style="margin-bottom:10px">
-      ${viaWinget ? `<button class="btn primary" data-uc-act="updateall" ${uc.busy || uc.running ? "disabled" : ""} data-tip="Runs winget upgrade --all: every app winget can update, silently, with live output below.">Update all via winget (${viaWinget})</button>` : ""}
-      <button class="btn" data-uc-act="store" data-tip="Store apps update through the Microsoft Store. This opens its Downloads &amp; updates page.">Microsoft Store updates${ico("open", "ic sm")}</button>
-      ${current.length ? `<button class="btn ghost" data-uc-act="togglecurrent">${uc.showCurrent ? "Hide" : "Show"} up to date (${current.length})</button>` : ""}
-      ${running ? `<span class="uc-note"><span class="spin"></span> re-checking…</span>` : ""}</div>`;
-  const shown = [...updates, ...unknown, ...(uc.showCurrent ? current : [])];
-  const srcTag = t => `<span class="uc-tag" data-tip="${t === "official" ? "Checked against the vendor's own source" : t === "store" ? "A Microsoft Store package, updated through winget" : "Found by the Windows Package Manager"}">${esc(t)}</span>`;
-  const table = shown.length
-    ? `<div class="table-wrap uc-wrap"><table class="uc-table">
-        <thead><tr><th>Application</th><th>Installed</th><th>Available</th><th>Found by</th><th></th></tr></thead>
-        <tbody>${shown.map(a => `<tr>
-          <td><div class="strong" style="color:var(--text-1)">${esc(a.name)}</div>
-            ${a.detail ? `<div class="uc-sub"><span class="${a.sources.includes("official") ? "" : "mono"}">${esc(a.detail)}</span></div>` : ""}</td>
-          <td class="mono">${esc(a.installed || "—")}</td>
-          <td class="mono" ${a.status === "update" ? `style="color:var(--ok)"` : ""}>${esc(a.available || "—")}</td>
-          <td><span class="row" style="gap:5px">${a.sources.map(srcTag).join("")}</span></td>
-          <td style="width:1%; white-space:nowrap">${ucAppAction(a)}</td></tr>`).join("")}</tbody></table></div>`
-    : !ucAppsAnswered()
-      ? `<div class="card">${emptyState("bang", "Couldn't check your apps", "No app source answered — the reason is above. Press Check again to retry.")}</div>`
-      : ucNothingCompared()
-        ? `<div class="card">${emptyState("q", "No apps were compared", `None of the common apps the official sources cover are installed here${ucOn("winget") ? "." : ", and the winget source is switched off."}`)}</div>`
-      : `<div class="card">${emptyState("check", flags ? "Nothing newer found" : "Your apps are up to date", current.length ? `${ucPlural(current.length, "app")} checked — nothing newer found.` : "Nothing newer was found for the apps these sources recognise.")}</div>`;
-  const coverage = `<div class="uc-note" style="margin-top:10px; line-height:1.5">
-      ${uc.installed ? `${esc(uc.installed)} programs are installed. ` : ""}No tool can check every app:
-      winget covers whatever its catalogue recognises${wg && wg.state === "done" ? "" : " (not used in this check)"},
-      and the official-source list covers ${uc.prefs ? esc(uc.prefs.catalog_size) : "a set of"} common apps${cat && cat.state === "done" ? ` — ${esc(cat.total)} of them installed here` : ""}.
-      Anything else updates through its own updater.</div>`;
-  return flags + head + table + coverage;
-}
-
-/* ---- History & health tab ---- */
+/* ---- history and health: its own view, one step away ---- */
 function ucHistoryBody() {
   const r = uc.restart;
   const restart = !r || !r.ok ? ""
     : r.pending
-      ? `<div class="dom-flag warn" style="margin-bottom:12px">${ico("refresh")}<span>${esc(r.summary)}</span>
-          <button class="btn danger small" data-uc-act="restart" style="margin-left:auto">Restart now…</button></div>`
-      : `<div class="dom-flag good" style="margin-bottom:12px">${ico("check")}<span>${esc(r.summary)}</span></div>`;
+      ? `<div class="dom-flag warn uc-flag">${ico("refresh")}<span>${esc(r.summary)}</span>
+          <button class="btn small" data-uc-act="restart">Restart this PC</button></div>`
+      : `<div class="dom-flag good uc-flag">${ico("check")}<span>${esc(r.summary)}</span></div>`;
   const body = uc.historyLoading
     ? `<div class="card"><div class="row"><span class="spin"></span><span class="muted">Reading the update history…</span></div></div>`
     : uc.historyHtml
-      ? uc.historyHtml + `<div class="row mt"><button class="btn ghost" data-uc-act="rehistory">Refresh</button>
-          <span class="uc-note">Stuck updates? The Toolbox can reset the Windows Update cache.</span></div>`
-      : `<div class="card">${emptyState("history", "Update history", "Recent installs with their error codes decoded, plus the health of the update services.")}
+      ? uc.historyHtml + `<div class="row mt"><button class="btn" data-uc-act="rehistory">Read again</button>
+          <span class="uc-note">Updates stuck? The Toolbox can reset the Windows Update cache.</span></div>`
+      : `<div class="card">${emptyState("history", "Update history", "Recent installs with their error codes explained, and the health of the update services.")}
           <div class="row" style="justify-content:center"><button class="btn" data-uc-act="rehistory">Read update history</button></div></div>`;
-  return restart + body;
+  return `<div class="uc-back"><button class="btn" data-uc-act="main">Back to updates</button><h2>History and health</h2></div>` + restart + body;
 }
 async function ucLoadHistory() {
   if (uc.historyLoading) return;
   uc.historyLoading = true; ucRender();
   const tmp = document.createElement("div");
   try { await runWuDoctor(tmp); uc.historyHtml = tmp.innerHTML; }
-  catch { uc.historyHtml = `<div class="card"><div class="muted">Couldn't read the update history.</div></div>`; }
+  catch { uc.historyHtml = `<div class="card"><div class="muted">The update history could not be read.</div></div>`; }
   uc.historyLoading = false; ucRender();
 }
 
 /* ---- render ---- */
-const UC_FOCUSABLE = ["data-uc-src", "data-uc-go", "data-uc-act", "data-uc-update", "data-uc-site", "data-uc-kb", "data-uc-retry"];
+const UC_FOCUSABLE = ["data-uc-src", "data-uc-act", "data-uc-update", "data-uc-site", "data-uc-kb", "data-uc-retry"];
 function ucRender() {
   const page = $("#page-updates");
   if (!page) return;
@@ -2179,32 +2234,47 @@ function ucRender() {
   // the window — remember which control had it and hand it back afterwards.
   const had = document.activeElement, attr = had && page.contains(had) && UC_FOCUSABLE.find(a => had.hasAttribute(a));
   const refocus = attr ? `[${attr}="${CSS.escape(had.getAttribute(attr))}"]` : "";
+  const history = uc.tab === "history";
   setHTML($("#ucSources"), ucSourcesRow());
-  setHTML($("#ucVerdict"), ucVerdict());
-  setHTML($("#ucTiles"), ucWindowsTile() + ucAppsTile() + ucBenchlyTile() + ucRestartTile());
-  $$("#ucTabs .tab").forEach(t => t.classList.toggle("active", t.dataset.uc === uc.tab));
-  const w = uc.sources.windows;
-  $("#cntUcWin").textContent = w && w.state === "done" ? w.count : "";
-  $("#cntUcApps").textContent = uc.apps && ucAppsAnswered() && !ucNothingCompared() ? ucPendingApps().length : "";
-  setHTML($("#ucBody"), uc.tab === "windows" ? ucWindowsBody() : uc.tab === "apps" ? ucAppsBody() : ucHistoryBody());
-  $("#ucConsoleCard").hidden = !(uc.consoleShown && uc.tab === "apps");
+  // the verdict is a live region: only touch it when the words change
+  const lines = ucVerdictLines(), vEl = $("#ucVerdict");
+  if (vEl.dataset.said !== lines.join("\n")) {
+    vEl.dataset.said = lines.join("\n");
+    setHTML(vEl, lines.map(l => `<span>${esc(l)}</span>`).join(" "));
+  }
+  $("#ucMain").hidden = history;
+  $("#ucHistory").hidden = !history;
+  if (history) setHTML($("#ucHistory"), ucHistoryBody());
+  else { setHTML($("#ucBody"), ucWorklist()); setHTML($("#ucSide"), ucSide()); }
+  $("#ucConsoleCard").hidden = !(uc.consoleShown && !history);
   if (refocus && !page.contains(document.activeElement)) {
     const el = page.querySelector(refocus);
     if (el && !el.disabled) el.focus({ preventScroll: true });
   }
+  const checked = Object.keys(uc.sources).length > 0;
   const btn = $("#btnUcCheck");
   btn.disabled = ucBlocked() || !uc.prefs;
-  btn.querySelector("span").textContent = uc.running ? "Checking…" : (Object.keys(uc.sources).length ? "Check again" : "Check for updates");
-  $("#ucStamp").textContent = uc.stamp && !uc.running && Object.keys(uc.sources).length ? `Checked ${uc.stamp.toLocaleTimeString()}` : "";
+  btn.querySelector("span").textContent = uc.running ? "Checking…" : (checked ? "Check again" : "Check for updates");
+  $("#ucStamp").textContent = uc.running ? "Results appear as each source answers."
+    : uc.stamp && checked ? `Last checked at ${uc.stamp.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.` : "";
   const badge = $("#navUcBadge"), total = ucTotal();
   badge.hidden = !total; badge.textContent = total > 99 ? "99+" : total;
   badge.setAttribute("aria-label", total ? `${total} updates available` : "");
   homeRefreshUpdates();   // Home's Updates row reports this same state
 }
+/* "windows" and "apps" are rows of the one list now; "history" is the second view. */
 function ucSwitchTab(tab) {
-  uc.tab = tab;
+  const wasHistory = uc.tab === "history";
+  uc.tab = tab === "history" ? "history" : "main";
   ucRender();
-  if (tab === "history" && !uc.historyHtml) ucLoadHistory();
+  if (uc.tab === "history") {
+    if (!uc.historyHtml) ucLoadHistory();
+    if (!wasHistory) { const back = $('#ucHistory [data-uc-act="main"]'); if (back) back.focus({ preventScroll: true }); }
+    return;
+  }
+  if (wasHistory) { const link = $('#ucSide [data-uc-act="history"]'); if (link) link.focus({ preventScroll: true }); }
+  const row = (tab === "windows" || tab === "apps") && $(`#ucBody [data-uc-row="${tab}"]`);
+  if (row) row.scrollIntoView({ block: "nearest" });
 }
 
 /* ---- the check ---- */
@@ -2307,7 +2377,6 @@ async function ucRestartNow() {
 }
 
 $("#btnUcCheck").onclick = () => ucCheck();
-$$("#ucTabs .tab").forEach(t => t.addEventListener("click", () => ucSwitchTab(t.dataset.uc)));
 $("#ucSources").addEventListener("click", async e => {
   if (e.target.closest("[data-uc-retry]")) { loadUpdates(); return; }
   const chip = e.target.closest("[data-uc-src]");
@@ -2319,7 +2388,7 @@ $("#ucSources").addEventListener("click", async e => {
   let p;
   try { p = await api.updates_set_source(id, on); } catch (err) { p = { ok: false, error: String(err) }; }
   uc.saving = false;
-  if (!p || !p.ok || !p.sources) { toast((p && p.error) || "Couldn't save that choice", "bad"); ucRender(); return; }
+  if (!p || !p.ok || !p.sources) { toast((p && p.error) || "That choice could not be saved", "bad"); ucRender(); return; }
   uc.prefs = p;
   if (!on) {   // drop that source's stale results so the page never shows what it no longer checks
     delete uc.sources[id];
@@ -2332,44 +2401,40 @@ $("#ucSources").addEventListener("click", async e => {
   }
   ucRender();
 });
-$("#ucTiles").addEventListener("click", e => {
-  const tile = e.target.closest("[data-uc-go]");
-  if (!tile) return;
-  const go = tile.dataset.ucGo;
-  if (go === "windows" || go === "apps") ucSwitchTab(go);
-  else if (go === "restart") ucSwitchTab("history");
-  else if (go === "benchly") {
-    // The tile only navigates. It asks the release source for the download just once a
-    // check you ran has already found a newer build — never as a side effect of a click.
-    openChangelog();
-    const b = uc.sources.benchly;
-    if (ucOn("benchly") && b && b.state === "done" && b.newer) runUpdateCheck();
-  }
-});
-$("#ucBody").addEventListener("click", e => {
+function ucClick(e) {
   const upd = e.target.closest("[data-uc-update]");
   if (upd) { ucUpdateOne(upd.dataset.ucUpdate); return; }
   const site = e.target.closest("[data-uc-site]");
   if (site) {
     api.open_in_browser(site.dataset.ucSite).then(r => r && r.ok
       ? toast("Opening the official download page…", "good", 2500)
-      : toast((r && r.error) || "Couldn't open that page", "bad", 4000));
+      : toast((r && r.error) || "That page could not be opened", "bad", 4000));
     return;
   }
   const kb = e.target.closest("[data-uc-kb]");
   if (kb && /^\d{4,8}$/.test(kb.dataset.ucKb)) { api.open_in_browser(`https://support.microsoft.com/help/${kb.dataset.ucKb}`); return; }
   const act = e.target.closest("[data-uc-act]");
-  if (!act) return;
+  if (!act || act.disabled) return;
   switch (act.dataset.ucAct) {
     case "openwu": api.open_settings("ms-settings:windowsupdate"); break;
     case "history": ucSwitchTab("history"); break;
+    case "main": ucSwitchTab("main"); break;
     case "rehistory": ucLoadHistory(); break;
     case "store": api.open_store_updates(); break;
     case "togglecurrent": uc.showCurrent = !uc.showCurrent; ucRender(); break;
     case "updateall": ucUpdateAll(); break;
     case "restart": ucRestartNow(); break;
+    case "benchly": {
+      // The button only navigates. It asks the release source for the download just once a
+      // check you ran has already found a newer build — never as a side effect of a click.
+      openChangelog();
+      const b = uc.sources.benchly;
+      if (ucOn("benchly") && b && b.state === "done" && b.newer) runUpdateCheck();
+      break;
+    }
   }
-});
+}
+["#ucBody", "#ucSide", "#ucHistory"].forEach(sel => $(sel).addEventListener("click", ucClick));
 
 /* ================= HEALTH page ================= */
 const FIX_ACTIONS = {

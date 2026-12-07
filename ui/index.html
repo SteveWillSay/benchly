@@ -522,21 +522,17 @@
 
       <!-- ==================== UPDATES ==================== -->
       <section class="page" id="page-updates">
-        <div class="page-head">
-          <div><h2>Updates</h2><div class="desc">Windows, your installed apps and Benchly itself — one check across every source</div></div>
-          <div class="spacer"></div>
-          <span class="muted" id="ucStamp" style="font-size:12px"></span>
-          <button class="btn primary" id="btnUcCheck" data-tip="Checks every source that's switched on below. Read-only — nothing is downloaded or installed until you choose to."><svg class="ic"><use href="#i-refresh"/></svg><span>Check for updates</span></button>
+        <h1 class="verdict" id="ucVerdict" aria-live="polite"></h1>
+        <div class="verdict-sub">
+          <span id="ucStamp" role="status"></span>
+          <button class="btn primary" id="btnUcCheck" data-tip="Checks every source that is switched on below. It only reads: nothing is downloaded or installed until you choose to."><span>Check for updates</span></button>
         </div>
         <div class="uc-sources" id="ucSources" role="group" aria-label="Sources to check"></div>
-        <div class="dom-verdict" id="ucVerdict" aria-live="polite"></div>
-        <div class="uc-tiles" id="ucTiles"></div>
-        <div class="tabs" id="ucTabs">
-          <button class="tab active" data-uc="windows">Windows <span class="count" id="cntUcWin"></span></button>
-          <button class="tab" data-uc="apps">Apps <span class="count" id="cntUcApps"></span></button>
-          <button class="tab" data-uc="history">History &amp; health</button>
+        <div class="home-cols" id="ucMain">
+          <section class="worklist" id="ucBody" aria-label="Updates, what blocks the rest first"></section>
+          <aside class="home-side" id="ucSide"></aside>
         </div>
-        <div id="ucBody"></div>
+        <div id="ucHistory" hidden></div>
         <div class="card mt" id="ucConsoleCard" hidden>
           <h3>winget output</h3>
           <div class="console" id="ucConsole" style="max-height:280px"></div>
